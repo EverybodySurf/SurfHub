@@ -191,8 +191,8 @@ export default function HomePage() {
         id="surf-map-section" 
         className="relative h-screen overflow-hidden snap-start bg-background"
       >
-        {/* Map label floating top-left */}
-        <div className="absolute top-4 left-4 z-40 pointer-events-none">
+        {/* Map label floating top-center */}
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/30 backdrop-blur-sm border border-white/10">
             <MapPin className="h-3 w-3 text-cyan-400" />
             <span className="text-[10px] uppercase tracking-widest text-white/70 font-medium">Explore Guadeloupe</span>
