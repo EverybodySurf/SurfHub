@@ -1,12 +1,6 @@
 /**
- * Marine Data Services — Convenience Exports
+ * Marine data — single source: Open-Meteo Marine (free, no key).
+ * Stormglass/WorldWeatherOnline/OpenWeather/NOAA services removed 2026-12.
  */
-
-export { MarineDataManager } from './marine-data-manager';
-export { NoaaMarineService } from './noaa-service';
 export { OpenMeteoMarineService } from './openmeteo-service';
-export { StormglassMarineService } from './stormglass-service';
-export { WorldWeatherOnlineService } from './worldweatheronline-service';
-export { OpenWeatherFallbackService } from './openweather-fallback';
-
-export type { MarineConditions, MarineDataSource, CoverageZone } from './types';
+export type { MarineConditions, MarineDataSource } from './types';

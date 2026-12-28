@@ -32,8 +32,8 @@ export function LocationSearch({
 
   // Initialize location service
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY) {
-      locationService.current = new LocationService(process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY);
+    {
+      locationService.current = new LocationService();
     }
   }, []);
 
