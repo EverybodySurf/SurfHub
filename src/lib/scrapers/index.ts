@@ -1,11 +1,10 @@
 /**
- * Scraper Services — Convenience Exports
+ * Feed source services — convenience exports.
+ * Browser scrapers (Playwright/Puppeteer/CDP in-request) were removed in the
+ * 2026-12 cleanup: they cannot run on Vercel serverless. Instagram/X content
+ * now arrives via curated embeds + ingested data (docs/ig-feed-system.md).
  */
 
-export { browserService, BrowserService } from './browser-service';
-export { scrapeInstagram } from './instagram-scraper';
-export { scrapeTwitter } from './twitter-scraper';
-export { scrapeTikTok } from './tiktok-scraper';
 export { scrapeYouTube } from './youtube-scraper';
 
 export * from './types';

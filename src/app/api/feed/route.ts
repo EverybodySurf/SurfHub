@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { scrapeYouTube, scrapeInstagram } from '@/lib/scrapers';
+import { scrapeYouTube } from '@/lib/scrapers';
 import { readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
@@ -284,48 +284,8 @@ export async function GET(request: Request) {
       console.log(`📸 VPS data: ${instagramItems.length} Instagram posts for ${feed}`);
     }
     
-    // Fall back to browser scraping
-    if (instagramItems.length === 0) {
-      const instagramQueries: Record<string, string> = {
-        feelgood: 'soulsurfing',
-        global: 'surfing',
-        local: 'surfingguadeloupe',
-      };
-      const queriesToRun = feed === 'all'
-        ? Object.values(instagramQueries)
-        : [instagramQueries[feed]].filter(Boolean);
-      for (const hashtag of queriesToRun) {
-        try {
-          const result = await scrapeInstagram(hashtag);
-          if (result.success && result.items.length > 0) {
-            console.log(`📸 Browser Instagram "${hashtag}" → ${result.items.length} posts`);
-            instagramItems.push(...result.items.map((p: any) => ({
-              id: `ig_${p.id}`,
-              feed: feed !== 'all' ? feed : 'global',
-              size: 'tall',
-              type: p.type || 'photo',
-              title: p.caption?.slice(0, 80) || 'Instagram Post',
-              content: p.caption || '',
-              source: p.source || '@instagram',
-              image: p.image || '',
-              timestamp: p.timestamp,
-              hasValidTimestamp: p.hasValidTimestamp,
-              platform: 'instagram',
-              instagram: true,
-            })));
-          }
-        } catch (e) {
-          console.log(`📸 Instagram query "${hashtag}" failed:`, e);
-        }
-      }
-      // Deduplicate by image URL
-      const seenImgs = new Set<string>();
-      instagramItems = instagramItems.filter((item: any) => {
-        if (seenImgs.has(item.image)) return false;
-        seenImgs.add(item.image);
-        return true;
-      });
-    }
+    // No in-request browser scraping: IG content comes from curated
+    // embeds + ingested data files only (see docs/ig-feed-system.md).
   }
   
   // Twitter/X — from VPS scraped data (no browser needed)
