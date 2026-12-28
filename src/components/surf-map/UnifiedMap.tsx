@@ -58,17 +58,11 @@ export default function UnifiedMap({
     mapRef.current = map;
 
     if (isDark) {
-      // Dark mode: CartoDB dark_all + hillshading for terrain + labels overlay
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
-        subdomains: 'abcd',
-      }).addTo(map);
-      L.tileLayer('https://tiles.wmflabs.org/hillshading/{z}/{x}/{y}.png', {
-        opacity: 0.3,
-        attribution: 'Hillshading: &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
-      }).addTo(map);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', {
-        subdomains: 'abcd',
+      // Dark mode: OSM tiles darkened with a CSS filter. CARTO basemaps
+      // now require an API key, so we no longer use cartocdn tiles.
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+        className: 'dark-tiles',
       }).addTo(map);
     } else {
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {

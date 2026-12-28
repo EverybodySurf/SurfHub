@@ -16,7 +16,7 @@ type FeedType = 'feelgood' | 'local' | 'global';
 import { shuffleArray, generateCollageLayout } from '@/lib/surf-map/image-utils';
 
 export default function HomePage() {
-  const [activeFeed, setActiveFeed] = useState<FeedType>('feelgood');
+  const [activeFeed, setActiveFeed] = useState<FeedType>('local');
   const [scrollY, setScrollY] = useState(0);
   const [layout, setLayout] = useState(generateCollageLayout());
   const [isHovered, setIsHovered] = useState<number | null>(null);
@@ -241,14 +241,14 @@ export default function HomePage() {
               className="absolute h-5 w-18 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
               style={{
                 transform: `translateX(${
-                  activeFeed === 'feelgood' ? '-48px' 
-                  : activeFeed === 'local' ? '0px' 
+                  activeFeed === 'local' ? '-48px'
+                  : activeFeed === 'global' ? '0px'
                   : '48px'
                 })`,
               }}
             />
             
-            {(['feelgood', 'local', 'global'] as FeedType[]).map((feed) => (
+            {(['local', 'global', 'feelgood'] as FeedType[]).map((feed) => (
               <button
                 key={feed}
                 onClick={() => setActiveFeed(feed)}

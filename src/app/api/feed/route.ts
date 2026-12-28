@@ -209,7 +209,7 @@ export async function GET(request: Request) {
               content: v.title?.slice(0, 100) || '',
               source: v.source || '',
               videoUrl: v.videoUrl || '',
-              image: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
+              image: `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
               thumbnailFallback: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
               timestamp: v.timestamp,
               hasValidTimestamp: v.hasValidTimestamp,
@@ -327,7 +327,7 @@ export async function GET(request: Request) {
     if (img.includes('youtube.com/watch') || img.includes('youtu.be/') || img.includes('youtube.com/embed')) {
       const vid = img.match(/(?:v=|\/)([a-zA-Z0-9_-]{11})(?:[?&]|$)/)?.[1];
       if (vid) {
-        item.image = `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`;
+        item.image = `https://i.ytimg.com/vi/${vid}/sddefault.jpg`;
       } else {
         item.image = ''; // clear bad URL, component will handle
       }
