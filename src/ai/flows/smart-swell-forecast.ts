@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { OpenMeteoMarineService } from '@/lib/marine/openmeteo-service';
+import { guadeloupeSurfSpots } from '@/data/surf-spots-guadeloupe';
 
 // Unified input schema (supports all forecasters)
 const SmartForecastInputSchema = z.object({
@@ -92,14 +93,27 @@ export type SmartForecastInput = z.infer<typeof SmartForecastInputSchema>;
 export type SmartForecastOutput = z.infer<typeof SmartForecastOutputSchema>;
 
 async function geocode(location: string): Promise<{ lat: number; lon: number; name: string }> {
-  const res = await fetch(
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=en&format=json`,
-    { signal: AbortSignal.timeout(10000) }
+  // Known Guadeloupe spots first — exact coords, no geocoder guesswork.
+  const q = location.toLowerCase();
+  const spot = guadeloupeSurfSpots.find(
+    (sp) => q.includes(sp.name.toLowerCase()) ||
+      sp.aliases?.some((a) => q.includes(a.toLowerCase()))
   );
-  const data = res.ok ? await res.json() : null;
-  const hit = data?.results?.[0];
-  if (!hit) throw new Error(`Location not found: ${location}`);
-  return { lat: hit.latitude, lon: hit.longitude, name: hit.name };
+  if (spot) return { lat: spot.location.lat, lon: spot.location.lon, name: spot.name };
+
+  // Open-Meteo geocoding; retry with progressively shorter queries
+  // ("Le Moule Guadeloupe" -> "Le Moule").
+  const words = location.split(/\s+/);
+  for (let n = words.length; n >= 1; n--) {
+    const query = words.slice(0, n).join(' ');
+    const res = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`,
+      { signal: AbortSignal.timeout(10000) }
+    );
+    const hit = res.ok ? (await res.json())?.results?.[0] : null;
+    if (hit) return { lat: hit.latitude, lon: hit.longitude, name: hit.name };
+  }
+  throw new Error(`Location not found: ${location}`);
 }
 
 const compass = (deg: number) =>
