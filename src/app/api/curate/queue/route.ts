@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
-import { readFile, writeFile } from 'fs/promises';
-import { join } from 'path';
+import { readJson, writeJson } from '@/lib/store';
 import { PendingItem } from '@/lib/curate/criteria';
 
-const QUEUE_PATH = join(process.cwd(), 'data', 'queue.json');
 
 interface QueueData {
   pending: PendingItem[];
@@ -14,8 +12,7 @@ interface QueueData {
 // GET: Fetch pending items
 export async function GET() {
   try {
-    const data = await readFile(QUEUE_PATH, 'utf-8');
-    const queue: QueueData = JSON.parse(data);
+    const queue = await readJson<QueueData>('queue.json', { pending: [], approved: [], rejected: [] });
     
     return NextResponse.json({
       pending: queue.pending.sort((a, b) => b.autoScore - a.autoScore), // Highest score first
@@ -64,19 +61,13 @@ export async function POST(request: Request) {
     };
     
     // Read existing queue
-    let queue: QueueData = { pending: [], approved: [], rejected: [] };
-    try {
-      const data = await readFile(QUEUE_PATH, 'utf-8');
-      queue = JSON.parse(data);
-    } catch {
-      // File doesn't exist, use empty queue
-    }
+    const queue = await readJson<QueueData>('queue.json', { pending: [], approved: [], rejected: [] });
     
     // Add to pending
     queue.pending.push(newItem);
     
     // Write back
-    await writeFile(QUEUE_PATH, JSON.stringify(queue, null, 2));
+    await writeJson('queue.json', queue);
     
     return NextResponse.json({ success: true, item: newItem });
   } catch (error) {

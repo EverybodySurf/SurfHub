@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
-import { readFile, writeFile } from 'fs/promises';
-import { join } from 'path';
+import { readJson, writeJson } from '@/lib/store';
 import { PendingItem } from '@/lib/curate/criteria';
 
-const QUEUE_PATH = join(process.cwd(), 'data', 'queue.json');
 
 interface QueueData {
   pending: PendingItem[];
@@ -18,8 +16,7 @@ export async function POST(request: Request) {
     const { itemId, reviewer } = body;
     
     // Read queue
-    const data = await readFile(QUEUE_PATH, 'utf-8');
-    const queue: QueueData = JSON.parse(data);
+    const queue = await readJson<QueueData>('queue.json', { pending: [], approved: [], rejected: [] });
     
     // Find item in pending
     const itemIndex = queue.pending.findIndex(i => i.id === itemId);
@@ -37,7 +34,7 @@ export async function POST(request: Request) {
     queue.approved.push(item);
     
     // Write back
-    await writeFile(QUEUE_PATH, JSON.stringify(queue, null, 2));
+    await writeJson('queue.json', queue);
     
     return NextResponse.json({ success: true, item });
   } catch (error) {

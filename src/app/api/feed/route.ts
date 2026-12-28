@@ -1,34 +1,19 @@
 import { NextResponse } from 'next/server';
 import { scrapeYouTube } from '@/lib/scrapers';
-import { readFile } from 'fs/promises';
-import { existsSync } from 'fs';
-import { join } from 'path';
+import { readJson } from '@/lib/store';
 import type { PendingItem } from '@/lib/curate/criteria';
 
-const CURATE_PATH = join(process.cwd(), 'data', 'queue.json');
 
 /** Read items from VPS-scraped data files (no browser needed) */
 async function readVpsScrapeFile(filename: string): Promise<any[]> {
-  try {
-    const path = join(process.cwd(), 'data', filename);
-    if (!existsSync(path)) return [];
-    const data = await readFile(path, 'utf-8');
-    const items = JSON.parse(data);
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return [];
-  }
+  const items = await readJson<any[]>(filename, []);
+  return Array.isArray(items) ? items : [];
 }
 
 /** Read approved curation items from queue.json */
 async function getApprovedItems(): Promise<PendingItem[]> {
-  try {
-    const data = await readFile(CURATE_PATH, 'utf-8');
-    const queue = JSON.parse(data);
-    return queue.approved || [];
-  } catch {
-    return [];
-  }
+  const queue = await readJson<{ approved?: PendingItem[] }>('queue.json', {});
+  return queue.approved || [];
 }
 
 /** Map a curated PendingItem to a feed item shape */
