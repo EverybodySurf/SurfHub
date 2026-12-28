@@ -23,9 +23,9 @@ export async function fetchSwellForecastAction(input: SmartForecastInput): Promi
     console.log('Action: Response status:', response.status, response.statusText);
 
     if (!response.ok) {
-      const errorData = await response.json();
-      console.error('Action: Error response data:', errorData);
-      return { error: errorData.error || 'Failed to fetch forecast' };
+      // Body may be non-JSON (HTML error page) — don't let .json() throw.
+      const errorData = await response.json().catch(() => null);
+      return { error: errorData?.error || `Failed to fetch forecast (${response.status})` };
     }
 
     const result = await response.json();

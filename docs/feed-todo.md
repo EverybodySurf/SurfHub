@@ -13,3 +13,8 @@ From Luis, 2026-12-28 (voice call, reviewing staging preview):
 Already done locally on staging, awaiting push:
 - Dark-mode map tiles: CARTO (API-key gated) → filtered OSM tiles.
 - YouTube thumbnails: mqdefault (320px) → sddefault (640px).
+
+## Added 2026-12-28 (Luis, voice call)
+- [x] Favicon: DONE 2026-12-28 — src/app/icon.svg (pink Waves on dark) + metadata icons in layout.tsx. Was: use the pink wave icon from the logo (left of the SurfHub wordmark) as the site favicon / app icon.
+- [x] BUG: surf report / current conditions search returns an error on staging (Luis hit it 2026-12-28; searched spot name unclear from voice transcript — reproduce and fix). FIXED 2026-12-28: partial/accent-insensitive known-spot matching ("Havre" → Petit Havre), search errors now shown in UI instead of console-only, non-JSON error guard in actions.
+- [x] Mosaic design pass: DONE 2026-12-28 — Pinterest masonry (CSS columns, varied aspect per tile, rounded-2xl, tight gaps). Was: explore a beautiful Pinterest-style masonry layout for the feeds (varied tile heights, tight rhythm) vs current grid; prototype options for Luis to pick.

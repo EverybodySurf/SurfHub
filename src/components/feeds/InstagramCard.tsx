@@ -11,8 +11,8 @@ interface InstagramCardProps {
   source?: string;
   postUrl?: string;
   type?: string;
-  /** Mosaic tile shape: reels tall 9:16, photos square. */
-  variant?: 'tall' | 'square';
+  /** Masonry tile aspect (Pinterest layout). */
+  aspectClass?: string;
 }
 
 /** Extract Instagram shortcode from postUrl or id */
@@ -27,7 +27,7 @@ function extractShortcode(image: string, postUrl?: string): string | null {
 
 const EMBED_BASE = 'https://www.instagram.com/p';
 
-export function InstagramCard({ title, content, image, source, postUrl, type, variant = 'tall' }: InstagramCardProps) {
+export function InstagramCard({ title, content, image, source, postUrl, type, aspectClass = 'aspect-[9/16]' }: InstagramCardProps) {
   const [hover, setHover] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
@@ -60,12 +60,12 @@ export function InstagramCard({ title, content, image, source, postUrl, type, va
   return (
     <>
       <div
-        className="relative overflow-hidden rounded-xl bg-card border border-border/50 group cursor-pointer col-span-1"
+        className="relative overflow-hidden rounded-2xl bg-card border border-border/50 group cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onClick={handleClick}
       >
-        <div className={cn('relative w-full', variant === 'tall' ? 'aspect-[9/16]' : 'aspect-square')}>
+        <div className={cn('relative w-full', aspectClass)}>
           <img
             src={imgError ? '' : image}
             alt={title || 'Instagram post'}
@@ -73,6 +73,7 @@ export function InstagramCard({ title, content, image, source, postUrl, type, va
               'absolute inset-0 w-full h-full object-cover transition-all duration-500',
               hover ? 'scale-110 brightness-75' : 'scale-100'
             )}
+            loading="lazy"
             onError={() => setImgError(true)}
           />
           {imgError && (

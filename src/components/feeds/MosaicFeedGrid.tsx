@@ -7,27 +7,30 @@ import { YouTubePlayer } from '@/components/feeds/YouTubePlayer';
 import { InstagramCard } from '@/components/feeds/InstagramCard';
 
 /**
- * Mosaic feed grid (Luis, 2026-12-28): one mixed grid instead of separate
+ * Pinterest-style masonry feed (Luis, 2026-12-28): true masonry via CSS
+ * columns — tiles flow down each column at varied heights, tight gaps,
+ * image-first with rounded corners. One mixed wall instead of separate
  * YouTube / Instagram blocks.
  *
- * Tile shapes (4-col grid on sm+, 2-col on mobile, dense flow):
- * - Landscape video  → 2 cols wide, 16:9 (full width on mobile)
- * - Short / reel     → 1 col, tall 9:16, mingled every few tiles
- * - Photo / other    → 1 col, square
+ * Tile shapes (aspect varies deterministically per tile for the Pinterest
+ * rhythm; crops stay gentle so landscape video is never awkwardly cut):
+ * - Landscape video  → 16:9 or 3:2
+ * - Short / reel     → 9:16, 3:4 or 4:5
+ * - Photo / other    → 4:5, 1:1 or 3:4
  *
  * Shorts come from item.isShort, computed server-side in /api/feed from
  * video duration (<60s + #shorts tag, or <40s). Instagram reels are tall;
- * other Instagram posts are square.
+ * other Instagram posts are photo-shaped.
  */
 
-type TileKind = 'landscape' | 'tall' | 'square';
+type TileKind = 'landscape' | 'tall' | 'photo';
 
 function tileKind(item: FeedItem): TileKind {
   if (isYoutubeItem(item)) return item.isShort ? 'tall' : 'landscape';
   if (isInstagramItem(item)) {
-    return (item as any).type === 'video' || item.isShort ? 'tall' : 'square';
+    return (item as any).type === 'video' || item.isShort ? 'tall' : 'photo';
   }
-  return 'square';
+  return 'photo';
 }
 
 export function isInstagramItem(item: FeedItem): boolean {
@@ -37,34 +40,53 @@ export function isInstagramItem(item: FeedItem): boolean {
   );
 }
 
-// Rhythm: landscape anchors, a tall tile every few, a square to break it up.
+// Rhythm: landscape anchors, a tall tile every few, a photo to break it up.
+// With column flow this keeps every column mixed instead of one column
+// collecting all the tall tiles.
 const PATTERN: TileKind[] = [
-  'landscape', 'tall', 'landscape', 'square',
+  'landscape', 'tall', 'landscape', 'photo',
   'tall', 'landscape', 'landscape', 'tall',
-  'square', 'landscape', 'tall', 'landscape',
+  'photo', 'landscape', 'tall', 'landscape',
 ];
 
 /** Interleave items by tile kind following PATTERN, preserving order within each kind. */
 export function mosaicOrder(items: FeedItem[]): FeedItem[] {
-  const queues: Record<TileKind, FeedItem[]> = { landscape: [], tall: [], square: [] };
+  const queues: Record<TileKind, FeedItem[]> = { landscape: [], tall: [], photo: [] };
   for (const item of items) queues[tileKind(item)].push(item);
 
   const ordered: FeedItem[] = [];
   let step = 0;
-  while (queues.landscape.length || queues.tall.length || queues.square.length) {
+  while (queues.landscape.length || queues.tall.length || queues.photo.length) {
     const want = PATTERN[step++ % PATTERN.length];
     // Fall back to whatever remains if the wanted kind is exhausted.
     const kind = queues[want].length
       ? want
-      : (['landscape', 'tall', 'square'] as TileKind[]).find((k) => queues[k].length)!;
+      : (['landscape', 'tall', 'photo'] as TileKind[]).find((k) => queues[k].length)!;
     ordered.push(queues[kind].shift()!);
   }
   return ordered;
 }
 
+/**
+ * Varied aspect per tile — the Pinterest feel. Deterministic from the
+ * item id + position so tiles don't reshuffle heights on re-render.
+ */
+const ASPECTS: Record<TileKind, string[]> = {
+  landscape: ['aspect-video', 'aspect-[3/2]', 'aspect-video', 'aspect-[16/10]'],
+  tall: ['aspect-[9/16]', 'aspect-[3/4]', 'aspect-[4/5]', 'aspect-[9/16]'],
+  photo: ['aspect-[4/5]', 'aspect-square', 'aspect-[3/4]', 'aspect-[4/5]'],
+};
+
+function tileAspect(item: FeedItem, index: number): string {
+  const options = ASPECTS[tileKind(item)];
+  let hash = index;
+  for (let i = 0; i < item.id.length; i++) hash += item.id.charCodeAt(i);
+  return options[hash % options.length];
+}
+
 interface MosaicFeedGridProps {
   items: FeedItem[];
-  /** Render a non-YouTube, non-Instagram item (curated cards etc.) as a square tile. */
+  /** Render a non-YouTube, non-Instagram item (curated cards etc.) as a photo tile. */
   renderOther?: (item: FeedItem) => ReactNode;
 }
 
@@ -73,30 +95,38 @@ export function MosaicFeedGrid({ items, renderOther }: MosaicFeedGridProps) {
   if (ordered.length === 0) return null;
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 grid-flow-dense">
-      {ordered.map((item) => {
+    <div className="columns-2 sm:columns-3 xl:columns-4 gap-2.5 sm:gap-3 [column-fill:_balance]">
+      {ordered.map((item, index) => {
+        const aspect = tileAspect(item, index);
+        const tileClass = 'mb-2.5 sm:mb-3 break-inside-avoid';
+
         if (isYoutubeItem(item)) {
           const props = toYoutubePlayerProps(item);
           if (!props) return null;
-          return <YouTubePlayer key={item.id} {...props} />;
+          return (
+            <div key={item.id} className={tileClass}>
+              <YouTubePlayer {...props} aspectClass={aspect} />
+            </div>
+          );
         }
         if (isInstagramItem(item)) {
           return (
-            <InstagramCard
-              key={item.id}
-              title={item.title || item.content || ''}
-              content={item.content || ''}
-              image={item.image || ''}
-              source={(item as any).source}
-              postUrl={(item as any).postUrl}
-              type={(item as any).type}
-              variant={tileKind(item) === 'tall' ? 'tall' : 'square'}
-            />
+            <div key={item.id} className={tileClass}>
+              <InstagramCard
+                title={item.title || item.content || ''}
+                content={item.content || ''}
+                image={item.image || ''}
+                source={(item as any).source}
+                postUrl={(item as any).postUrl}
+                type={(item as any).type}
+                aspectClass={aspect}
+              />
+            </div>
           );
         }
         if (!renderOther) return null;
         return (
-          <div key={item.id} className="col-span-1 aspect-square [&>*]:h-full [&>*]:min-h-0">
+          <div key={item.id} className={`${tileClass} ${aspect} [&>*]:h-full [&>*]:min-h-0`}>
             {renderOther(item)}
           </div>
         );

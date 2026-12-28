@@ -92,12 +92,22 @@ const SmartForecastOutputSchema = z.object({
 export type SmartForecastInput = z.infer<typeof SmartForecastInputSchema>;
 export type SmartForecastOutput = z.infer<typeof SmartForecastOutputSchema>;
 
+/** Lowercase + strip accents/punctuation so "Havre", "moule", "alize" match. */
+const normalize = (s: string) =>
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
 async function geocode(location: string): Promise<{ lat: number; lon: number; name: string }> {
   // Known Guadeloupe spots first — exact coords, no geocoder guesswork.
-  const q = location.toLowerCase();
-  const spot = guadeloupeSurfSpots.find(
-    (sp) => q.includes(sp.name.toLowerCase()) ||
-      sp.aliases?.some((a) => q.includes(a.toLowerCase()))
+  // Match full names inside the query AND partial queries inside spot
+  // names/aliases ("Havre" → Petit Havre, "Moule" → Le Moule), which
+  // previously fell through to the geocoder and errored or landed in
+  // the wrong place (Luis hit this on staging, 2026-12-28).
+  const q = normalize(location);
+  const spot = guadeloupeSurfSpots.find((sp) =>
+    [sp.name, ...(sp.aliases ?? [])].some((n) => {
+      const name = normalize(n);
+      return q.includes(name) || (q.length >= 3 && name.includes(q));
+    })
   );
   if (spot) return { lat: spot.location.lat, lon: spot.location.lon, name: spot.name };
 
@@ -113,7 +123,7 @@ async function geocode(location: string): Promise<{ lat: number; lon: number; na
     const hit = res.ok ? (await res.json())?.results?.[0] : null;
     if (hit) return { lat: hit.latitude, lon: hit.longitude, name: hit.name };
   }
-  throw new Error(`Location not found: ${location}`);
+  throw new Error(`Couldn't find “${location}”.`);
 }
 
 const compass = (deg: number) =>
