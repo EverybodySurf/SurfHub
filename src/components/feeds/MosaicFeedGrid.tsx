@@ -1,10 +1,11 @@
 'use client';
 
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { FeedItem } from '@/hooks/use-feed';
 import { isYoutubeItem, toYoutubePlayerProps } from '@/lib/youtube-utils';
 import { YouTubePlayer } from '@/components/feeds/YouTubePlayer';
 import { InstagramCard } from '@/components/feeds/InstagramCard';
+import { ArticleModal } from '@/components/feeds/ArticleModal';
 
 /**
  * Pinterest-style masonry feed (Luis, 2026-12-28): manual flex columns
@@ -137,6 +138,10 @@ export function distributeRoundRobin<T>(items: T[], columnCount: number): T[][] 
 }
 
 export function MosaicFeedGrid({ items, renderOther }: MosaicFeedGridProps) {
+  // Article/news tiles open a near-fullscreen article modal on click
+  // (Luis, 2026-12-28 — "Sunrise Glass" tile did nothing). Videos and
+  // Instagram keep their own modals.
+  const [article, setArticle] = useState<FeedItem | null>(null);
   const ordered = mosaicOrder(items);
   const columnCount = useColumnCount();
   if (ordered.length === 0) return null;
@@ -171,21 +176,58 @@ export function MosaicFeedGrid({ items, renderOther }: MosaicFeedGridProps) {
         </div>
       );
     }
-    if (!renderOther) return null;
     return (
-      <div key={item.id} className={`${aspect} [&>*]:h-full [&>*]:min-h-0`}>
-        {renderOther(item)}
+      <div
+        key={item.id}
+        className={`${aspect} cursor-pointer [&>*]:h-full [&>*]:min-h-0`}
+        onClick={(e) => {
+          // Inner links (e.g. "Read →") keep their own behavior.
+          if ((e.target as HTMLElement).closest('a')) return;
+          setArticle(item);
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label={item.title || 'Open article'}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setArticle(item);
+          }
+        }}
+      >
+        {renderOther ? (
+          renderOther(item)
+        ) : (
+          <div className="relative overflow-hidden rounded-2xl bg-card">
+            {item.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={item.image}
+                alt={item.title || ''}
+                className="absolute inset-0 h-full w-full object-cover"
+                loading="lazy"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+            <p className="absolute bottom-3 left-3 right-3 line-clamp-2 text-xs font-medium text-white">
+              {item.title}
+            </p>
+          </div>
+        )}
       </div>
     );
   };
 
   return (
-    <div className="flex items-start gap-2.5 sm:gap-3">
-      {columns.map((column, columnIndex) => (
-        <div key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3">
-          {column.map(renderTile)}
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="flex items-start gap-2.5 sm:gap-3">
+        {columns.map((column, columnIndex) => (
+          <div key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3">
+            {column.map(renderTile)}
+          </div>
+        ))}
+      </div>
+      {article && <ArticleModal item={article} onClose={() => setArticle(null)} />}
+    </>
   );
 }
