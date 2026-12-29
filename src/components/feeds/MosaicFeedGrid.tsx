@@ -103,6 +103,73 @@ interface MosaicFeedGridProps {
   items: FeedItem[];
   /** Render a non-YouTube, non-Instagram item (curated cards etc.) as a photo tile. */
   renderOther?: (item: FeedItem) => ReactNode;
+  /**
+   * Group tiles under date headers — Today, Yesterday, then weekday/date
+   * (Luis, 2026-12-28: "as you scroll show the date... group it by date").
+   * Default on for feeds; search opts out so relevance order survives.
+   */
+  groupByDate?: boolean;
+}
+
+/** Day boundaries follow Guadeloupe time, wherever the visitor is. */
+const FEED_TIME_ZONE = 'America/Guadeloupe';
+
+const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: FEED_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function dayKey(date: Date): string {
+  return dayKeyFormat.format(date); // YYYY-MM-DD in Guadeloupe time
+}
+
+function groupLabel(key: string, sample: Date, now: Date): string {
+  if (key === dayKey(now)) return 'Today';
+  if (key === dayKey(new Date(now.getTime() - 86_400_000))) return 'Yesterday';
+  const sameYear =
+    new Intl.DateTimeFormat('en-US', { timeZone: FEED_TIME_ZONE, year: 'numeric' }).format(sample) ===
+    new Intl.DateTimeFormat('en-US', { timeZone: FEED_TIME_ZONE, year: 'numeric' }).format(now);
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: FEED_TIME_ZONE,
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(sample);
+}
+
+export interface FeedDateGroup {
+  key: string;
+  label: string;
+  items: FeedItem[];
+}
+
+/**
+ * Sort by publish date (newest first) and group by Guadeloupe calendar
+ * day. Items with missing/invalid timestamps collect in a final
+ * "Earlier" group, keeping their incoming order.
+ */
+export function groupFeedItemsByDate(items: FeedItem[], now = new Date()): FeedDateGroup[] {
+  const dated: { item: FeedItem; date: Date }[] = [];
+  const undated: FeedItem[] = [];
+  for (const item of items) {
+    const date = item.timestamp ? new Date(item.timestamp) : null;
+    if (date && !Number.isNaN(date.getTime())) dated.push({ item, date });
+    else undated.push(item);
+  }
+  dated.sort((a, b) => b.date.getTime() - a.date.getTime());
+
+  const groups: FeedDateGroup[] = [];
+  for (const { item, date } of dated) {
+    const key = dayKey(date);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.items.push(item);
+    else groups.push({ key, label: groupLabel(key, date, now), items: [item] });
+  }
+  if (undated.length) groups.push({ key: 'earlier', label: 'Earlier', items: undated });
+  return groups;
 }
 
 /** Responsive column count matching the old CSS: 2 phone, 3 sm, 4 xl. */
@@ -137,19 +204,25 @@ export function distributeRoundRobin<T>(items: T[], columnCount: number): T[][] 
   return columns;
 }
 
-export function MosaicFeedGrid({ items, renderOther }: MosaicFeedGridProps) {
+export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: MosaicFeedGridProps) {
   // Article/news tiles open a near-fullscreen article modal on click
   // (Luis, 2026-12-28 — "Sunrise Glass" tile did nothing). Videos and
   // Instagram keep their own modals.
   const [article, setArticle] = useState<FeedItem | null>(null);
-  const ordered = mosaicOrder(items);
   const columnCount = useColumnCount();
-  if (ordered.length === 0) return null;
+  if (items.length === 0) return null;
 
-  const indexed = ordered.map((item, index) => ({ item, index }));
-  const columns = distributeRoundRobin(indexed, columnCount);
+  // Date sections (Today / Yesterday / weekday-date / Earlier). The
+  // masonry size rhythm resets per group, so each day opens with the
+  // medium → big vertical → mini sequence. Ungrouped (search) is one
+  // section with no header.
+  const groups: FeedDateGroup[] = groupByDate
+    ? groupFeedItemsByDate(items)
+    : [{ key: 'all', label: '', items }];
+  // A lone undated group (fallback content) gets no "Earlier" header.
+  const showHeaders = groupByDate && !(groups.length === 1 && groups[0].key === 'earlier');
 
-  const renderTile = ({ item, index }: (typeof indexed)[number]) => {
+  const renderTile = ({ item, index }: { item: FeedItem; index: number }) => {
     const aspect = tileAspect(item, index);
 
     if (isYoutubeItem(item)) {
@@ -220,12 +293,33 @@ export function MosaicFeedGrid({ items, renderOther }: MosaicFeedGridProps) {
 
   return (
     <>
-      <div className="flex items-start gap-2.5 sm:gap-3">
-        {columns.map((column, columnIndex) => (
-          <div key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3">
-            {column.map(renderTile)}
-          </div>
-        ))}
+      <div className="flex flex-col gap-8">
+        {groups.map((group) => {
+          const indexed = mosaicOrder(group.items).map((item, index) => ({ item, index }));
+          const columns = distributeRoundRobin(indexed, columnCount);
+          return (
+            <section key={group.key} aria-label={group.label || undefined}>
+              {showHeaders && (
+                <div className="sticky top-2 z-20 mb-3 flex items-center gap-3">
+                  <h3 className="flex items-baseline gap-2 rounded-full bg-background/85 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-foreground shadow-sm ring-1 ring-border/60 backdrop-blur">
+                    {group.label}
+                    <span className="font-normal normal-case tracking-normal text-muted-foreground">
+                      {group.items.length} {group.items.length === 1 ? 'post' : 'posts'}
+                    </span>
+                  </h3>
+                  <div className="h-px flex-1 bg-border/70" />
+                </div>
+              )}
+              <div className="flex items-start gap-2.5 sm:gap-3">
+                {columns.map((column, columnIndex) => (
+                  <div key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3">
+                    {column.map(renderTile)}
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
       {article && <ArticleModal item={article} onClose={() => setArticle(null)} />}
     </>

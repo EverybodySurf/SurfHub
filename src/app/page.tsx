@@ -420,7 +420,7 @@ export default function HomePage() {
                   No surf videos found for “{activeQuery}”. Try another search.
                 </p>
               ) : (
-                <MosaicFeedGrid items={searchItems} />
+                <MosaicFeedGrid items={searchItems} groupByDate={false} />
               )}
             </div>
           ) : (
