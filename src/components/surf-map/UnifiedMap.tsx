@@ -74,7 +74,21 @@ export default function UnifiedMap({
     function buildMap() {
       if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
       const isDark = document.documentElement.classList.contains('dark');
-    const map = L.map(containerRef.current, { zoomControl: false }).setView(guadeloupeCenter, defaultZoom);
+    // Explicit zoom bounds (Luis, 2026-12-29: two-finger zoom left the
+    // map all black). No limits were set, so pinch could drive Leaflet
+    // past the OSM tile pyramid / into a fractional state where the
+    // tile pane scaled but no tiles loaded, showing the black section
+    // behind. z9 = whole archipelago context, z17 = street level,
+    // both inside OSM's native range. bounceAtZoomLimits off so a
+    // hard pinch settles instead of overshooting and stranding tiles.
+    const map = L.map(containerRef.current, {
+      zoomControl: false,
+      minZoom: 9,
+      maxZoom: 17,
+      bounceAtZoomLimits: false,
+      zoomSnap: 1,
+      touchZoom: true,
+    }).setView(guadeloupeCenter, defaultZoom);
     mapRef.current = map;
     setZoom(map.getZoom());
     map.on('zoomend', () => setZoom(map.getZoom()));
@@ -108,28 +122,56 @@ export default function UnifiedMap({
           }
         }, { passive: true });
         const release = (e: TouchEvent) => {
-          if (e.touches.length < 2) {
+          // Only release once every finger is up. Releasing when the
+          // first of two fingers lifts (touches 2→1) flipped
+          // touch-action back to pan-y mid-pinch, so Safari took over
+          // the remaining gesture as a page scroll/zoom and Leaflet's
+          // zoom animation was stranded with scaled, unloaded tiles.
+          if (e.touches.length === 0) {
             mapRef.current?.dragging.disable();
             el.style.touchAction = 'pan-y';
           }
         };
+        // iOS Safari proprietary pinch events: keep the page itself
+        // from pinch-zooming while two fingers are on the map.
+        el.addEventListener('gesturestart', (e) => e.preventDefault());
         el.addEventListener('touchend', release, { passive: true });
         el.addEventListener('touchcancel', release, { passive: true });
       }
     }
 
+    // Tile options hardened for pinch zoom: maxNativeZoom matches
+    // OSM's pyramid so Leaflet never requests nonexistent tiles;
+    // keepBuffer retains surrounding tiles through a zoom; tiles only
+    // (re)load once zooming settles (updateWhenIdle) instead of
+    // churning mid-pinch, which on iPad Safari dropped tile images
+    // and left black. errorTileUrl is a transparent pixel so a failed
+    // tile shows the ocean-colored container, never a black hole.
+    const tileOptions: L.TileLayerOptions = {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+      minZoom: 9,
+      maxZoom: 17,
+      maxNativeZoom: 19,
+      keepBuffer: 4,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+      errorTileUrl:
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+    };
     if (isDark) {
       // Dark mode: OSM tiles darkened with a CSS filter. CARTO basemaps
       // now require an API key, so we no longer use cartocdn tiles.
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+        ...tileOptions,
         className: 'dark-tiles',
       }).addTo(map);
     } else {
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
-      }).addTo(map);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', tileOptions).addTo(map);
     }
+    // After any zoom settles, make sure Leaflet's view size matches
+    // the container so it requests the full tile grid for the new
+    // zoom instead of leaving unpainted area.
+    map.on('zoomend', () => map.invalidateSize({ pan: false }));
     }
 
     buildMap();
@@ -347,7 +389,9 @@ export default function UnifiedMap({
           {t('map.gestureHint')}
         </div>
       </div>
-      <div ref={containerRef} style={{ height: '100%', width: '100%' }} className={`z-0 rounded-lg map-zoom-${zoom}`} />
+      {/* Ocean-colored fallback behind tiles: any unpainted moment
+          reads as sea, never black. */}
+      <div ref={containerRef} style={{ height: '100%', width: '100%', background: '#aad3df' }} className={`z-0 rounded-lg map-zoom-${zoom}`} />
     </div>
   );
 }
