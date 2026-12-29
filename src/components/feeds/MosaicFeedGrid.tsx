@@ -11,7 +11,7 @@ import { InstagramCard } from '@/components/feeds/InstagramCard';
  * with round-robin assignment — NOT CSS columns, whose balancing placed
  * the opening mini tile top-left and pushed the big vertical right.
  * Round-robin guarantees deterministic placement and Luis's left-to-right
- * reading: item 1 (big vertical) top-left, next tiles fill rightward
+ * reading: item 1 (medium tile) top-left, big vertical to its right, next tiles fill rightward
  * across the top row, then continue. Tight gaps, image-first, rounded
  * corners. One mixed wall instead of separate YouTube / Instagram blocks.
  *
@@ -43,14 +43,15 @@ export function isInstagramItem(item: FeedItem): boolean {
   );
 }
 
-// Rhythm (Luis, 2026-12-28 evening): open with the bigger vertical
-// top-left, a mini tile next in the top row, then the vertical rhythm
-// continues mixed with landscape anchors and photos. With column flow
-// this keeps every column mixed instead of one column collecting all
-// the tall tiles. If a feed has no tall item, mosaicOrder falls back
-// to whatever remains, so the opening degrades gracefully.
+// Rhythm (Luis, 2026-12-28 23:01): open with a medium-size tile
+// top-left ("Monday 7:48" size), the big vertical ("Lohan Jewels"
+// size) to its right, then the mini/tall/landscape rhythm continues.
+// Sizes, not specific videos. With column flow this keeps every column
+// mixed instead of one column collecting all the tall tiles. If a feed
+// lacks a kind, mosaicOrder falls back to whatever remains, so the
+// opening degrades gracefully (tileAspect still forces the sizes).
 const PATTERN: TileKind[] = [
-  'tall', 'photo', 'tall', 'landscape',
+  'photo', 'tall', 'photo', 'landscape',
   'landscape', 'tall', 'photo', 'landscape',
   'tall', 'landscape', 'tall', 'photo',
 ];
@@ -84,9 +85,13 @@ const ASPECTS: Record<TileKind, string[]> = {
 };
 
 function tileAspect(item: FeedItem, index: number): string {
-  // Opening rhythm: hero vertical at full 9:16, mini tile next.
-  if (index === 0 && tileKind(item) === 'tall') return 'aspect-[9/16]';
+  // Opening rhythm (Luis): medium first top-left (4:5), big vertical
+  // second top-right (9:16), mini third — below the medium in the
+  // left column on 2-col round-robin (square mini card).
+  if (index === 0) return 'aspect-[4/5]';
+  if (index === 1 && tileKind(item) === 'tall') return 'aspect-[9/16]';
   if (index === 1) return 'aspect-square';
+  if (index === 2) return 'aspect-square';
   const options = ASPECTS[tileKind(item)];
   let hash = index;
   for (let i = 0; i < item.id.length; i++) hash += item.id.charCodeAt(i);
