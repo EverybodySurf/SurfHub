@@ -53,3 +53,5 @@ Already done locally on staging, awaiting push:
 
 - Homepage order (Luis 2026-12-29): hero images → map → directory preview (featured wall, chips/search, 16 cap) → feed. Directory pushes socials/feed down.
 - Homepage guide teaser after directory (Luis 2026-12-29): hero → map → directory → guide teaser → feed.
+
+- Homepage order (Luis 2026-12-29): hero → map → directory → guide → surf reports → forum → feed. Surf reports section live snapshot key spots; forum teaser latest threads.

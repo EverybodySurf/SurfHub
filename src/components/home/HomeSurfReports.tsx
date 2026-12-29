@@ -1,0 +1,111 @@
+'use client';
+
+/**
+ * Homepage surf reports (Luis, 2026-12-29): hero → map → directory →
+ * guide → surf reports → forum → feed. Live snapshot for key spots
+ * via /api/surf-reports (Open-Meteo one door), fetched lazily when
+ * the section approaches the viewport.
+ */
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, Mic, Waves } from 'lucide-react';
+
+interface Report {
+  name: string;
+  region: string;
+  difficulty: string;
+  waveHeightM: number | null;
+  swellHeightM: number | null;
+  swellPeriodS: number | null;
+  swellDirection: string | null;
+  waterTempC: number | null;
+  rating: string;
+}
+
+const fmt = (v: number | null, digits = 1) =>
+  v == null ? '—' : v.toFixed(digits);
+
+export function HomeSurfReports() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [reports, setReports] = useState<Report[] | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        fetch('/api/surf-reports')
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+          .then((d) => setReports(d.reports ?? []))
+          .catch(() => setError(true));
+      },
+      { rootMargin: '400px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className="mx-auto max-w-6xl">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
+            Surf Reports · Live conditions
+          </p>
+          <h2 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
+            How is it right now?
+          </h2>
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Mic className="h-4 w-4" /> Tip: say or type
+            <span className="font-semibold text-foreground">“surf report Le Moule”</span>
+            in search below.
+          </p>
+        </div>
+        <Link
+          href="/swell-forecaster"
+          className="inline-flex items-center gap-1.5 rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow transition hover:bg-teal-500"
+        >
+          Full forecast <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(reports ?? Array.from({ length: 4 }, () => null)).map((r, i) => (
+          <Link
+            key={r?.name ?? i}
+            href={r ? `/swell-forecaster?spot=${encodeURIComponent(r.name)}` : '/swell-forecaster'}
+            className="group rounded-3xl bg-gradient-to-br from-teal-600 to-cyan-700 p-4 text-white shadow-lg ring-1 ring-black/5 transition hover:shadow-xl sm:p-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold leading-tight">{r?.name ?? 'Loading…'}</span>
+              <Waves className="h-5 w-5 shrink-0 text-teal-200 transition group-hover:scale-110" />
+            </div>
+            <p className="text-[11px] uppercase tracking-wider text-teal-100/80">
+              {r ? `${r.region} · ${r.difficulty}` : 'Guadeloupe'}
+            </p>
+            <p className="mt-3 text-3xl font-black leading-none">
+              {error ? '—' : fmt(r?.waveHeightM ?? null)}
+              <span className="text-base font-semibold"> m</span>
+            </p>
+            <p className="mt-1 text-sm font-semibold text-teal-100">
+              {error ? 'Conditions unavailable' : r?.rating ?? 'Checking the ocean…'}
+            </p>
+            {r && (
+              <p className="mt-2 text-xs text-teal-50/85">
+                Swell {fmt(r.swellHeightM)} m @ {fmt(r.swellPeriodS, 0)}s
+                {r.swellDirection ? ` from ${r.swellDirection}` : ''}
+                {r.waterTempC != null ? ` · Water ${fmt(r.waterTempC, 0)}°C` : ''}
+              </p>
+            )}
+          </Link>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Open-Meteo marine snapshot — tap a spot for the full forecast. Always check the lineup before paddling out.
+      </p>
+    </div>
+  );
+}

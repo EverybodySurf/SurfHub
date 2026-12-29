@@ -13,6 +13,8 @@ import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import { HomeDirectorySection } from '@/components/directory/HomeDirectorySection';
 import { HomeGuideTeaser } from '@/components/guide/HomeGuideTeaser';
+import { HomeSurfReports } from '@/components/home/HomeSurfReports';
+import { HomeForumTeaser } from '@/components/home/HomeForumTeaser';
 import type { FeedItem } from '@/hooks/use-feed';
 
 import type { CardSize } from '@/data/hero-collage-data';
@@ -303,7 +305,22 @@ export default function HomePage() {
       <section id="guide-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
         <HomeGuideTeaser />
       </section>
-      
+
+      {/* ═══════════════════════════════════════════════════════════════
+          SURF REPORTS — after guide, before forum (Luis, 2026-12-29):
+          hero → map → directory → guide → surf reports → forum → feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="surf-reports-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
+        <HomeSurfReports />
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          FORUM TEASER — after surf reports, before the feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="forum-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
+        <HomeForumTeaser />
+      </section>
+
       {/* ═══════════════════════════════════════════════════════════════
           SEARCH + TOGGLE
           ═══════════════════════════════════════════════════════════════ */}
