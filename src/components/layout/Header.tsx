@@ -42,12 +42,15 @@ export function Header() {
     };
   }, []);
 
-  // Collapsed toggle: on iOS keep it just under the Safari URL bar
-  // (46px clears the expanded iPad toolbar with no wasted gap; Luis
-  // 2026-12-29 asked to move it up from 60px) so it never gets
-  // covered and never jumps between scroll directions. If the visual
-  // viewport reports an even larger chrome offset, follow that instead.
-  const collapsedTop = Math.max(chromeOffset, isIOS ? 46 : 0);
+  // Collapsed toggle position: Luis 2026-12-29 clarified the ORIGINAL
+  // pre-Safari-fix spot (button at safe-area + 0, icon glyph 8px below
+  // that via pt-2 — the position it sat in when scrolling up with the
+  // bar cleared) was perfect; pin it there permanently. The 60px/46px
+  // floors added to clear the expanded bar sat too low. So: 8px floor
+  // on iOS (essentially the original spot), and only if the visual
+  // viewport reports Safari chrome overlapping further than that does
+  // it drop to the closest visible point below the chrome.
+  const collapsedTop = Math.max(chromeOffset, isIOS ? 8 : 0);
   const supabase = createClient();
   const pathname = usePathname();
   const router = useRouter();
