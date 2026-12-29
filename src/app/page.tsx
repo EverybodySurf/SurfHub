@@ -268,26 +268,27 @@ export default function HomePage() {
             bar covered the old bottom arrow. Two always-visible key
             points — top back to hero, bottom on to directory — clear of
             Safari chrome and the collapsed-header logo zone, usable
-            without uncollapsing the header. z above Leaflet panes/
+            without uncollapsing the header. Pills 30% opaque / 70% see-through
+            (Luis, 2026-12-29) so the map shows through. z above Leaflet panes/
             controls (≤1100), below header (1200) and modals. */}
         <button
           onClick={() => heroRef.current?.scrollIntoView({ behavior: 'smooth' })}
           aria-label="Scroll up, back to the top"
           style={{ top: 'calc(env(safe-area-inset-top, 0px) + 6.5rem)' }}
-          className="absolute left-1/2 z-[1120] flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/65"
+          className="absolute left-1/2 z-[1120] flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border border-white/25 bg-black/30 text-white shadow-md backdrop-blur-[2px] transition-colors hover:bg-black/50"
         >
-          <ChevronUp className="h-6 w-6" />
+          <ChevronUp className="h-6 w-6 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" />
         </button>
         <button
           onClick={() => directoryRef.current?.scrollIntoView({ behavior: 'smooth' })}
           aria-label="Scroll down to Places that pull you in"
           style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.5rem)' }}
-          className="absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-black/45 py-2 pl-4 pr-3 text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/65"
+          className="absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/30 py-2 pl-4 pr-3 text-white shadow-md backdrop-blur-[2px] transition-colors hover:bg-black/50"
         >
-          <span className="text-[11px] font-medium tracking-wider">
+          <span className="text-[11px] font-medium tracking-wider [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
             Places that pull you in
           </span>
-          <ChevronDown className="h-5 w-5 animate-bounce" />
+          <ChevronDown className="h-5 w-5 animate-bounce drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" />
         </button>
 
         <div className="h-full w-full pt-0">
