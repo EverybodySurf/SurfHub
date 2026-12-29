@@ -269,7 +269,7 @@ export default function HomePage() {
         {/* Bottom storytelling pill (Luis, 2026-12-29, options 1+2):
             cooperative gestures + first-touch hint handle map escape, so
             no top chevron; this pill stays as the doorway into the
-            surf guide (guide above directory, Luis 2026-12-29). 30% opaque / 70% see-through, clear of Safari's
+            surf guide (directory last, Luis 2026-12-29). 30% opaque / 70% see-through, clear of Safari's
             bottom bar. z above Leaflet panes/controls (≤1100), below
             header (1200) and modals. */}
         <button
@@ -300,15 +300,8 @@ export default function HomePage() {
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════
-          DIRECTORY — after the guide, before surf reports
-          ═══════════════════════════════════════════════════════════════ */}
-      <section id="directory-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
-        <HomeDirectorySection />
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
           SURF REPORTS — after guide, before forum (Luis, 2026-12-29):
-          hero → map → guide → directory → surf reports → forum → feed
+          hero → map → guide → surf reports → forum → feed → directory last
           ═══════════════════════════════════════════════════════════════ */}
       <section id="surf-reports-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
         <HomeSurfReports />
@@ -472,6 +465,16 @@ export default function HomePage() {
             {t('feed.curated')}
           </p>
         </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          DIRECTORY — LAST (Luis, 2026-12-29): the map already is the
+          directory; this section is the marketing double-down for
+          companies after the site has shown its value.
+          hero → map → guide → surf reports → forum → feed → directory
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="directory-section" className="bg-background px-4 py-14 snap-start md:px-8 lg:px-12">
+        <HomeDirectorySection />
       </section>
     </div>
   );

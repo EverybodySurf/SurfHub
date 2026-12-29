@@ -87,15 +87,15 @@ export function Header() {
   const textColor = isScrolled || !isFullscreenPage ? 'text-neutral-600 dark:text-neutral-200' : 'text-white';
 
   // Menu order mirrors the homepage scroll (Luis, 2026-12-29):
-  // Home → Map → Guide → Directory → Reports → Forum → Feeds.
+  // Home → Map → Guide → Reports → Forum → Feeds → Directory last.
   const navItems = [
     { href: '/', label: t('nav.home'), icon: Waves },
     { href: '/surf-map', label: t('nav.map'), icon: MapPin },
     { href: '/guide', label: t('nav.guide'), icon: Waves },
-    { href: '/directory', label: t('nav.directory'), icon: List },
     { href: '/swell-forecaster', label: t('nav.reports'), icon: BarChart3 },
     { href: '/forum', label: t('nav.forum'), icon: Users },
     { href: '/#feed-section', label: t('nav.feeds'), icon: LayoutDashboard },
+    { href: '/directory', label: t('nav.directory'), icon: List },
     { href: '/marketplace', label: t('nav.marketplace'), icon: ShoppingBag, comingSoon: true },
     ...(session ? [{ href: "/dashboard", label: t('nav.dashboard'), icon: LayoutDashboard }] : []),
     ...(session ? [{ href: "/admin", label: t('nav.admin'), icon: SlidersHorizontal, admin: true }] : []),
