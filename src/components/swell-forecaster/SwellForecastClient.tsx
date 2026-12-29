@@ -22,8 +22,9 @@ interface ForecastData {
     primarySwellHeight: number;
     primarySwellPeriod: number;
     primarySwellDirection: number;
-    windSpeed: number;
-    windDirection: number;
+    windSpeed?: number;
+    windDirection?: number;
+    windWaveHeight?: number;
     secondarySwellHeight?: number;
     seaTemperature?: number;
     dataSource: string;
@@ -129,7 +130,7 @@ export default function SwellForecastClient({
 
   // Helper function to get weather icon
   const getWeatherIcon = (weatherSummary: string) => {
-    const weather = weatherSummary.toLowerCase();
+    const weather = (weatherSummary || '').toLowerCase();
     if (weather.includes('rain') || weather.includes('storm')) {
       return <CloudRain className="h-8 w-8 text-cyan-500" />;
     } else if (weather.includes('cloud') || weather.includes('overcast')) {
@@ -207,14 +208,14 @@ export default function SwellForecastClient({
                     </Badge>
                   </div>
                   <p className="text-sm text-card-foreground leading-relaxed bg-background p-3 rounded-lg border border-card-border">
-                    {forecast.conditions.split('.')[0]}. Current conditions at {forecast.location}.
+                    {(forecast.conditions || '').split('.')[0]}. Current conditions at {forecast.location}.
                   </p>
                 </div>
                 <div className="space-y-6">
                   {getWeatherIcon(forecast.weatherSummary)}
                   <div className="bg-background p-3 rounded-lg border border-card-border space-y-2">
                     <p className="text-sm text-card-foreground"><strong>Weather:</strong> {forecast.weatherSummary}</p>
-                    <p className="text-sm text-card-foreground">{forecast.recommendation.split('.')[0]}.</p>
+                    <p className="text-sm text-card-foreground">{(forecast.recommendation || '').split('.')[0]}.</p>
                   </div>
                 </div>
               </div>
@@ -269,12 +270,12 @@ export default function SwellForecastClient({
                 </div>
                 
                 {/* Extract detailed advice from conditions if available */}
-                {forecast.conditions.length > 100 && (
+                {(forecast.conditions || '').length > 100 && (
                   <div className="space-y-3">
                     <h5 className="font-semibold text-base mb-2 text-card-foreground">Detailed Analysis</h5>
                     <div className="text-base leading-relaxed text-card-foreground">
                       {/* Split conditions into meaningful sections */}
-                      {forecast.conditions.split('.').slice(1).map((sentence, index) => {
+                      {(forecast.conditions || '').split('.').slice(1).map((sentence, index) => {
                         const trimmed = sentence.trim();
                         if (trimmed.length > 10) {
                           return (
@@ -387,7 +388,7 @@ export default function SwellForecastClient({
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="text-3xl font-bold text-card-foreground text-center flex justify-start">
-                  {forecast.marineData ? `${forecast.marineData.waveHeight.toFixed(1)}m` : 'N/A'}
+                  {typeof forecast.marineData?.waveHeight === 'number' ? `${forecast.marineData.waveHeight.toFixed(1)}m` : 'N/A'}
                 </div>
                 <div className="bg-background text-sm text-card-foreground p-3 rounded-lg border border-card-border">
                   <strong>What this means:</strong><br />
@@ -431,13 +432,13 @@ export default function SwellForecastClient({
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="text-3xl font-bold text-card-foreground text-center flex justify-start">
-                  {forecast.marineData ? `${forecast.marineData.windSpeed.toFixed(1)} m/s` : 'N/A'}
+                  {typeof forecast.marineData?.windSpeed === 'number' ? `${forecast.marineData.windSpeed.toFixed(1)} m/s` : typeof forecast.marineData?.windWaveHeight === 'number' ? `${forecast.marineData.windWaveHeight.toFixed(1)}m wind-sea` : 'N/A'}
                 </div>
                 <div className="bg-background text-sm text-card-foreground p-3 rounded-lg border border-card-border">
                   <strong>What this means:</strong><br />
-                  {forecast.marineData && forecast.marineData.windSpeed < 5
+                  {typeof forecast.marineData?.windSpeed === 'number' && forecast.marineData.windSpeed < 5
                     ? 'Light winds create clean, glassy surf conditions. Perfect for surfing!'
-                    : forecast.marineData && forecast.marineData.windSpeed < 10
+                    : typeof forecast.marineData?.windSpeed === 'number' && forecast.marineData.windSpeed < 10
                     ? 'Moderate winds add some texture to waves but still surfable.'
                     : 'Strong winds create choppy, difficult surfing conditions.'}
                 </div>
@@ -565,7 +566,7 @@ export default function SwellForecastClient({
               <CardContent className="space-y-4">
                 <div className="text-center">
                   <div className="text-4xl font-bold text-card-foreground mb-2">
-                    {forecast.marineData ? `${(forecast.marineData.waveHeight * 1.1).toFixed(1)}m` : 'N/A'}
+                    {typeof forecast.marineData?.waveHeight === 'number' ? `${(forecast.marineData.waveHeight * 1.1).toFixed(1)}m` : 'N/A'}
                   </div>
                   <div className="text-sm text-card-foreground font-medium">Wave Height</div>
                 </div>
@@ -585,7 +586,7 @@ export default function SwellForecastClient({
               <CardContent className="space-y-4">
                 <div className="text-center">
                   <div className="text-4xl font-bold text-card-foreground mb-2">
-                    {forecast.marineData ? `${(forecast.marineData.waveHeight * 0.9).toFixed(1)}m` : 'N/A'}
+                    {typeof forecast.marineData?.waveHeight === 'number' ? `${(forecast.marineData.waveHeight * 0.9).toFixed(1)}m` : 'N/A'}
                   </div>
                   <div className="text-sm text-card-foreground font-medium">Wave Height</div>
                 </div>
@@ -605,7 +606,7 @@ export default function SwellForecastClient({
               <CardContent className="space-y-4">
                 <div className="text-center">
                   <div className="text-4xl font-bold text-card-foreground mb-2">
-                    {forecast.marineData ? `${(forecast.marineData.waveHeight * 0.8).toFixed(1)}m` : 'N/A'}
+                    {typeof forecast.marineData?.waveHeight === 'number' ? `${(forecast.marineData.waveHeight * 0.8).toFixed(1)}m` : 'N/A'}
                   </div>
                   <div className="text-sm text-card-foreground font-medium">Wave Height</div>
                 </div>
