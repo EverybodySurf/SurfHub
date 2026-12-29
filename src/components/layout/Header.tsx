@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { Waves, List, MapPin, BarChart3, Users, ShoppingBag, Menu, LayoutDashboard, SlidersHorizontal, X, CircleUserRound, LogOut } from 'lucide-react';
+import { Waves, List, MapPin, BarChart3, Users, ShoppingBag, Menu, LayoutDashboard, SlidersHorizontal, X, CircleUserRound, LogOut, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggleButton } from '@/components/theme/theme-toggle-button';
 import type { Session } from '@supabase/supabase-js';
@@ -13,6 +13,7 @@ export function Header() {
   const [session, setSession] = useState<Session | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
   const supabase = createClient();
   const pathname = usePathname();
   const router = useRouter();
@@ -74,6 +75,7 @@ export function Header() {
         className={`
           fixed top-0 left-0 right-0 z-[1200] h-16
           transition-all duration-300 ease-out
+          ${headerHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0'}
           ${isScrolled ? 'bg-background/5 backdrop-blur-sm' : 'bg-transparent'}
         `}
       >
@@ -99,6 +101,14 @@ export function Header() {
               <X className={`absolute inset-0 m-auto size-6 duration-200 ${menuIconColor} ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-180 scale-0 opacity-0'}`} />
             </button>
 
+            {/* Hide header button — collapses header to the small top-center pill */}
+            <button
+              onClick={() => { setHeaderHidden(true); setMenuOpen(false); }}
+              className="ml-1.5 rounded-full bg-black/35 p-2 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-colors hover:bg-black/50"
+              aria-label="Hide header"
+            >
+              <ChevronUp className="h-4 w-4 text-white" />
+            </button>
           </div>
         </div>
 
@@ -161,6 +171,25 @@ export function Header() {
       </nav>
     </header>
 
+      {/* Collapsed header pill — small logo + chevron, top-center, brings header back.
+          Dark blurred pill + ring so it stays visible over hero, map, and light
+          sections alike (the old bare pink icons washed out and were easy to miss);
+          ≥40px tap target, safe-area aware, above map/sticky layers, below modals. */}
+      <button
+        onClick={() => setHeaderHidden(false)}
+        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 0.5rem)' }}
+        className={`fixed left-1/2 z-[1250] flex min-h-10 min-w-14 -translate-x-1/2 items-center justify-center gap-0.5 rounded-full bg-black/45 px-3 py-2 shadow-lg ring-1 ring-white/30 backdrop-blur-md transition-all duration-300 hover:bg-black/60 ${
+          headerHidden
+            ? 'translate-y-0 opacity-100'
+            : 'pointer-events-none -translate-y-16 opacity-0'
+        }`}
+        aria-label="Show header"
+        aria-hidden={!headerHidden}
+        tabIndex={headerHidden ? 0 : -1}
+      >
+        <Waves className="h-4 w-4 text-pink-400" />
+        <ChevronDown className="h-3.5 w-3.5 text-white" />
+      </button>
     </>
   );
 }
