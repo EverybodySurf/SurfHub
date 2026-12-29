@@ -28,6 +28,18 @@ const difficultyColors: Record<string, string> = {
   beginner: '#39ff14', intermediate: '#ffea00', advanced: '#ff5e00', expert: '#ff0040',
 };
 
+// SaintesMap-style permanent name pills beside pins (Luis, 2026-12-29):
+// small white/translucent pill, dark text, subtle shadow. Visibility is
+// zoom-aware via container classes (see <style> below): spot labels from
+// the island-wide zoom, amenity labels once zoomed in, so the map stays
+// elegant instead of cluttered. Sides alternate to reduce collisions.
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function pinLabel(name: string, kind: 'spot' | 'amenity', side: 'left' | 'right', selected: boolean): string {
+  return `<span class="pin-label pin-label-${kind} pin-label-${side}${selected ? ' pin-label-selected' : ''}">${escapeHtml(name)}</span>`;
+}
+
 interface UnifiedMapProps {
   spots: SurfSpot[]; amenities: Amenity[];
   selectedSpot?: SurfSpot | null; selectedAmenity?: Amenity | null;
@@ -47,6 +59,7 @@ export default function UnifiedMap({
   const amenityMarkersRef = useRef<L.Marker[]>([]);
   const zoomContainerRef = useRef<HTMLDivElement>(null);
   const [showGestureHint, setShowGestureHint] = useState(false);
+  const [zoom, setZoom] = useState(10);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guadeloupeCenter: L.LatLngExpression = [16.25, -61.55];
   const defaultZoom = 10;
@@ -60,6 +73,8 @@ export default function UnifiedMap({
       const isDark = document.documentElement.classList.contains('dark');
     const map = L.map(containerRef.current, { zoomControl: false }).setView(guadeloupeCenter, defaultZoom);
     mapRef.current = map;
+    setZoom(map.getZoom());
+    map.on('zoomend', () => setZoom(map.getZoom()));
 
     // Cooperative gestures on touch (Luis, 2026-12-29: trapped in the
     // full-viewport map on tablet/mobile). One finger scrolls the page
@@ -144,11 +159,12 @@ export default function UnifiedMap({
     spotMarkersRef.current = [];
     const filtered = visibleSpotIds ? spots.filter((s) => visibleSpotIds.has(s.id)) : spots;
 
-    filtered.forEach((spot) => {
+    filtered.forEach((spot, i) => {
       const color = difficultyColors[spot.difficulty] || '#3b82f6';
+      const isSelected = selectedSpot?.id === spot.id;
       const icon = L.divIcon({
         className: '',
-        html: `<div style="width:28px;height:28px;background:${color};border:3px solid ${selectedSpot?.id === spot.id ? '#fff' : 'rgba(255,255,255,0.8)'};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;color:white;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;">🏄</div>`,
+        html: `<div style="position:relative;width:28px;height:28px;background:${color};border:3px solid ${isSelected ? '#fff' : 'rgba(255,255,255,0.8)'};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;color:white;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;">🏄${pinLabel(spot.name, 'spot', i % 2 ? 'left' : 'right', isSelected)}</div>`,
         iconSize: [28, 28], iconAnchor: [14, 14],
       });
       const m = L.marker([spot.location.lat, spot.location.lon], { icon }).addTo(mapRef.current!);
@@ -165,14 +181,14 @@ export default function UnifiedMap({
     amenityMarkersRef.current = [];
     const filtered = visibleAmenityIds ? amenities.filter((a) => visibleAmenityIds.has(a.id)) : amenities;
 
-    filtered.forEach((amenity) => {
+    filtered.forEach((amenity, i) => {
       const color = amenityMarkerColors[amenity.type] || '#6b7280';
       const isSelected = selectedAmenity?.id === amenity.id;
       const size = isSelected ? 26 : 20;
       const emoji = amenityMarkerEmojis[amenity.type] || '•';
       const icon = L.divIcon({
         className: '',
-        html: `<div style="width:${size}px;height:${size}px;background:${color};border:${isSelected ? '3px solid #fff' : '2px solid rgba(255,255,255,0.9)'};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${isSelected ? 12 : 10}px;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;">${emoji}</div>`,
+        html: `<div style="position:relative;width:${size}px;height:${size}px;background:${color};border:${isSelected ? '3px solid #fff' : '2px solid rgba(255,255,255,0.9)'};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${isSelected ? 12 : 10}px;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;">${emoji}${pinLabel(amenity.name, 'amenity', i % 2 ? 'left' : 'right', isSelected)}</div>`,
         iconSize: [size, size], iconAnchor: [size / 2, size / 2],
       });
       const m = L.marker([amenity.location.lat, amenity.location.lon], { icon }).addTo(mapRef.current!);
@@ -249,6 +265,31 @@ export default function UnifiedMap({
         .dark .marker-hover-card .card-meta { color: #9ca3af; }
         .dark .marker-hover-card .card-desc { color: #d1d5db; }
         .dark .marker-hover-card .card-footer { color: #60a5fa; border-top-color: #374151; }
+        /* Permanent pin name pills (SaintesMap-style). Zoom-aware:
+           spot labels from z10 (island view), amenity labels from z12,
+           selected pin always labeled. Font steps up with zoom. */
+        .pin-label {
+          position: absolute; top: 50%; transform: translateY(-50%);
+          white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+          background: rgba(255,255,255,0.88); color: #1f2937;
+          font-size: 10px; font-weight: 600; line-height: 1;
+          padding: 3px 7px; border-radius: 999px;
+          box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+          pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+        }
+        .pin-label-right { left: calc(100% + 4px); }
+        .pin-label-left { right: calc(100% + 4px); }
+        .map-zoom-10 .pin-label-spot, .map-zoom-11 .pin-label-spot,
+        .map-zoom-12 .pin-label, .map-zoom-13 .pin-label,
+        .map-zoom-14 .pin-label, .map-zoom-15 .pin-label,
+        .map-zoom-16 .pin-label, .map-zoom-17 .pin-label,
+        .map-zoom-18 .pin-label { opacity: 1; }
+        .map-zoom-12 .pin-label, .map-zoom-13 .pin-label { font-size: 11px; }
+        .map-zoom-14 .pin-label, .map-zoom-15 .pin-label,
+        .map-zoom-16 .pin-label, .map-zoom-17 .pin-label,
+        .map-zoom-18 .pin-label { font-size: 12px; padding: 4px 8px; }
+        .pin-label-selected { opacity: 1 !important; background: rgba(255,255,255,0.97); }
+        .dark .pin-label { background: rgba(31,41,55,0.88); color: #f3f4f6; }
         .gesture-hint { animation: gesture-hint-fade 2s ease forwards; }
         @keyframes gesture-hint-fade {
           0% { opacity: 0; transform: translateY(6px); }
@@ -269,7 +310,7 @@ export default function UnifiedMap({
           </div>
         </div>
       )}
-      <div ref={containerRef} style={{ height: '100%', width: '100%' }} className="z-0 rounded-lg" />
+      <div ref={containerRef} style={{ height: '100%', width: '100%' }} className={`z-0 rounded-lg map-zoom-${zoom}`} />
     </div>
   );
 }
