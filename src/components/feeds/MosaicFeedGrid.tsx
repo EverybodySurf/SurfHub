@@ -198,6 +198,13 @@ function useColumnCount(): number {
  * each column stacks downward from there. Deterministic — no browser
  * column balancing can reshuffle the opening.
  */
+/** Columns actually used for a group: never more than its item count,
+ * so sparse days (Local feed) stretch full width instead of leaving
+ * empty columns on the right (Luis, 2026-12-29). */
+export function effectiveColumnCount(itemCount: number, columnCount: number): number {
+  return Math.max(1, Math.min(columnCount, itemCount));
+}
+
 export function distributeRoundRobin<T>(items: T[], columnCount: number): T[][] {
   const columns: T[][] = Array.from({ length: columnCount }, () => []);
   items.forEach((item, index) => columns[index % columnCount].push(item));
@@ -222,8 +229,8 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
   // A lone undated group (fallback content) gets no "Earlier" header.
   const showHeaders = groupByDate && !(groups.length === 1 && groups[0].key === 'earlier');
 
-  const renderTile = ({ item, index }: { item: FeedItem; index: number }) => {
-    const aspect = tileAspect(item, index);
+  const renderTile = (groupSize: number) => ({ item, index }: { item: FeedItem; index: number }) => {
+    const aspect = groupSize === 1 ? 'aspect-[16/10]' : tileAspect(item, index);
 
     if (isYoutubeItem(item)) {
       const props = toYoutubePlayerProps(item);
@@ -296,7 +303,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
       <div className="flex flex-col gap-8">
         {groups.map((group) => {
           const indexed = mosaicOrder(group.items).map((item, index) => ({ item, index }));
-          const columns = distributeRoundRobin(indexed, columnCount);
+          const columns = distributeRoundRobin(indexed, effectiveColumnCount(indexed.length, columnCount));
           return (
             <section key={group.key} aria-label={group.label || undefined}>
               {showHeaders && (
@@ -313,7 +320,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
               <div className="flex items-start gap-2.5 sm:gap-3">
                 {columns.map((column, columnIndex) => (
                   <div key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3">
-                    {column.map(renderTile)}
+                    {column.map(renderTile(indexed.length))}
                   </div>
                 ))}
               </div>

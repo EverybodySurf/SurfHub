@@ -11,7 +11,7 @@ export function Footer() {
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          built for the love of waves
+          built for people and lovers of waves
         </p>
       </div>
     </footer>

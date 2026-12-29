@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { Waves, List, MapPin, BarChart3, Users, ShoppingBag, Menu, LayoutDashboard, SlidersHorizontal, X, CircleUserRound, LogOut, ChevronDown } from 'lucide-react';
+import { Waves, List, MapPin, BarChart3, Users, ShoppingBag, Menu, LayoutDashboard, SlidersHorizontal, X, CircleUserRound, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggleButton } from '@/components/theme/theme-toggle-button';
 import type { Session } from '@supabase/supabase-js';
@@ -13,7 +13,6 @@ export function Header() {
   const [session, setSession] = useState<Session | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [headerHidden, setHeaderHidden] = useState(false);
   const supabase = createClient();
   const pathname = usePathname();
   const router = useRouter();
@@ -40,6 +39,7 @@ export function Header() {
   // Text: dark on scrollable pages, white on fullscreen pages (like home, surf-map) when not scrolled
   const isFullscreenPage = isHomePage || pathname?.startsWith('/surf-map');
   const textColor = isScrolled || !isFullscreenPage ? 'text-neutral-600 dark:text-neutral-200' : 'text-white';
+  const menuIconColor = 'text-white'; // hamburger sits on a dark pill — always visible
 
   const navItems = [
     { href: '/', label: 'Home', icon: Waves },
@@ -74,7 +74,6 @@ export function Header() {
         className={`
           fixed top-0 left-0 right-0 z-[1200] h-16
           transition-all duration-300 ease-out
-          ${headerHidden ? '-translate-y-full' : 'translate-y-0'}
           ${isScrolled ? 'bg-background/5 backdrop-blur-sm' : 'bg-transparent'}
         `}
       >
@@ -93,23 +92,13 @@ export function Header() {
             {/* Hamburger menu — works on all screen sizes */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="relative z-20 p-2.5 rounded-lg hover:bg-white/10 transition-colors"
+              className="relative z-20 rounded-full bg-black/35 p-2.5 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-colors hover:bg-black/50"
               aria-label="Menu"
             >
-              <Menu className={`size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-180 scale-0 opacity-0' : ''}`} />
-              <X className={`absolute inset-0 m-auto size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-180 scale-0 opacity-0'}`} />
+              <Menu className={`size-6 duration-200 ${menuIconColor} ${menuOpen ? 'rotate-180 scale-0 opacity-0' : ''}`} />
+              <X className={`absolute inset-0 m-auto size-6 duration-200 ${menuIconColor} ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-180 scale-0 opacity-0'}`} />
             </button>
 
-            {/* Hide header button */}
-            <button
-              onClick={() => setHeaderHidden(true)}
-              className="p-2 rounded-lg hover:bg-white/10 transition-colors opacity-40 hover:opacity-100"
-              aria-label="Hide header"
-            >
-              <svg className={`h-4 w-4 ${textColor}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="18 15 12 9 6 15" />
-              </svg>
-            </button>
           </div>
         </div>
 
@@ -172,19 +161,6 @@ export function Header() {
       </nav>
     </header>
 
-      {/* Header toggle button — appears when header is hidden */}
-      <button
-        onClick={() => setHeaderHidden(!headerHidden)}
-        className={`fixed top-0 left-1/2 -translate-x-1/2 z-[1200] transition-all duration-300 ${
-          headerHidden
-            ? 'translate-y-2 opacity-80 hover:opacity-100'
-            : '-translate-y-full opacity-0 pointer-events-none'
-        } flex items-center gap-0.5`}
-        aria-label={headerHidden ? 'Show header' : 'Hide header'}
-      >
-        <Waves className="h-4 w-4 text-pink-500/70" />
-        <ChevronDown className="h-3 w-3 text-pink-500/70" />
-      </button>
     </>
   );
 }
