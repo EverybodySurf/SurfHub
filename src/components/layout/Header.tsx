@@ -14,6 +14,37 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
+  // iPad/iPhone Safari's address bar overlays the top of the layout
+  // viewport and expands/collapses as you scroll, covering fixed
+  // top-anchored UI (Luis, 2026-12-29: collapsed wave logo covered
+  // scrolling down, clear scrolling up). Track the visual viewport's
+  // offset so fixed header elements sit below the visible chrome.
+  const [chromeOffset, setChromeOffset] = useState(0);
+  const [isIOS, setIsIOS] = useState(false);
+
+  useEffect(() => {
+    // iPad Safari reports a Macintosh UA; touch points give it away.
+    setIsIOS(
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setChromeOffset(Math.max(0, vv.offsetTop));
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  // Collapsed toggle: on iOS keep it at a fixed point below the Safari
+  // URL bar (60px clears the expanded iPad toolbar) so it never gets
+  // covered and never jumps between scroll directions. If the visual
+  // viewport reports an even larger chrome offset, follow that instead.
+  const collapsedTop = Math.max(chromeOffset, isIOS ? 60 : 0);
   const supabase = createClient();
   const pathname = usePathname();
   const router = useRouter();
@@ -71,10 +102,17 @@ export function Header() {
       )}
     <header className="relative z-[1200]">
       <nav
+        style={{
+          top: `calc(env(safe-area-inset-top, 0px) + ${chromeOffset}px)`,
+          // Slide fully out even when offset below the Safari chrome.
+          transform: headerHidden
+            ? `translateY(calc(-100% - ${chromeOffset}px - env(safe-area-inset-top, 0px)))`
+            : 'translateY(0)',
+        }}
         className={`
-          fixed top-0 left-0 right-0 z-[1200] h-16
+          fixed left-0 right-0 z-[1200] h-16
           transition-all duration-300 ease-out
-          ${headerHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0'}
+          ${headerHidden ? 'pointer-events-none' : ''}
           ${isScrolled ? 'bg-background/5 backdrop-blur-sm' : 'bg-transparent'}
         `}
       >
@@ -177,10 +215,12 @@ export function Header() {
           Waves + chevron, top-center, no pill/background. Hardening is
           invisible only: full-opacity pink (was /70), a soft drop shadow
           so it reads over light map/feed sections, a >=40px tap target
-          via padding, safe-area offset, z above map/sticky, below modals. */}
+          via padding, safe-area offset, z above map/sticky, below modals.
+          Top offset keeps it below iPad Safari's URL bar in both scroll
+          directions (see chromeOffset above). */}
       <button
         onClick={() => setHeaderHidden(false)}
-        style={{ top: 'env(safe-area-inset-top, 0px)' }}
+        style={{ top: `calc(env(safe-area-inset-top, 0px) + ${collapsedTop}px)` }}
         className={`fixed left-1/2 z-[1250] flex min-h-10 min-w-14 -translate-x-1/2 items-start justify-center gap-0.5 pt-2 transition-all duration-300 [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.45))] ${
           headerHidden
             ? 'translate-y-0 opacity-100'
