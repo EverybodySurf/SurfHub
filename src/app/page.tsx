@@ -8,7 +8,7 @@ import { GuadeloupeFeed } from '@/components/feeds/GuadeloupeFeed';
 import { GlobalSurfFeed } from '@/components/feeds/GlobalSurfFeed';
 import SurfMapSection from '@/components/surf-map/SurfMapSection';
 import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
-import { MapPin, X, Loader2 } from 'lucide-react';
+import { MapPin, X, Loader2, ChevronUp, ChevronDown } from 'lucide-react';
 import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import { HomeDirectorySection } from '@/components/directory/HomeDirectorySection';
@@ -43,6 +43,7 @@ export default function HomePage() {
   const [layout, setLayout] = useState(generateCollageLayout());
   const [isHovered, setIsHovered] = useState<number | null>(null);
   
+  const heroRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLElement>(null);
   const directoryRef = useRef<HTMLElement>(null);
   const feedRef = useRef<HTMLElement>(null);
@@ -134,7 +135,7 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════════════════
           HERO — Dense Overlapping Collage (20 slots, full coverage)
           ═══════════════════════════════════════════════════════════════ */}
-      <section className="relative h-screen overflow-hidden bg-black snap-start">
+      <section ref={heroRef} id="hero-section" className="relative h-screen overflow-hidden bg-black snap-start">
         
         {/* Base background gradient layer */}
         <div className="absolute inset-0 z-0 bg-gradient-to-br from-gray-900 via-black to-gray-800" />
@@ -262,28 +263,31 @@ export default function HomePage() {
           </div>
         </div>
         
-        {/* Scroll-down arrow to directory */}
-        <button 
-          onClick={() => {
-            directoryRef.current?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 group flex flex-col items-center gap-2 text-white/30 hover:text-white/60 transition-colors"
+        {/* Map escape chevrons (Luis, 2026-12-29): on tablet/mobile the
+            full-viewport map can trap page scroll, and Safari's bottom
+            bar covered the old bottom arrow. Two always-visible key
+            points — top back to hero, bottom on to directory — clear of
+            Safari chrome and the collapsed-header logo zone, usable
+            without uncollapsing the header. z above Leaflet panes/
+            controls (≤1100), below header (1200) and modals. */}
+        <button
+          onClick={() => heroRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          aria-label="Scroll up, back to the top"
+          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 6.5rem)' }}
+          className="absolute left-1/2 z-[1120] flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/65"
         >
-          <span className="text-[10px] tracking-wider text-white/50 font-medium drop-shadow-lg">
+          <ChevronUp className="h-6 w-6" />
+        </button>
+        <button
+          onClick={() => directoryRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          aria-label="Scroll down to Places that pull you in"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.5rem)' }}
+          className="absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-black/45 py-2 pl-4 pr-3 text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/65"
+        >
+          <span className="text-[11px] font-medium tracking-wider">
             Places that pull you in
           </span>
-          <svg
-            className="h-6 w-6 text-white/30 group-hover:text-white/60 animate-bounce transition-colors"
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <ChevronDown className="h-5 w-5 animate-bounce" />
         </button>
 
         <div className="h-full w-full pt-0">

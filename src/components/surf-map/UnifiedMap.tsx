@@ -57,6 +57,32 @@ export default function UnifiedMap({
     const map = L.map(containerRef.current, { zoomControl: false }).setView(guadeloupeCenter, defaultZoom);
     mapRef.current = map;
 
+    // Cooperative gestures on touch (Luis, 2026-12-29: trapped in the
+    // full-viewport map on tablet/mobile). One finger scrolls the page
+    // past the map; two fingers pan/zoom the map. Desktop unchanged.
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      map.dragging.disable();
+      const el = containerRef.current;
+      el.style.touchAction = 'pan-y';
+      if (!el.dataset.cooperativeGestures) {
+        el.dataset.cooperativeGestures = '1';
+        el.addEventListener('touchstart', (e) => {
+          if (e.touches.length >= 2) {
+            mapRef.current?.dragging.enable();
+            el.style.touchAction = 'none';
+          }
+        }, { passive: true });
+        const release = (e: TouchEvent) => {
+          if (e.touches.length < 2) {
+            mapRef.current?.dragging.disable();
+            el.style.touchAction = 'pan-y';
+          }
+        };
+        el.addEventListener('touchend', release, { passive: true });
+        el.addEventListener('touchcancel', release, { passive: true });
+      }
+    }
+
     if (isDark) {
       // Dark mode: OSM tiles darkened with a CSS filter. CARTO basemaps
       // now require an API key, so we no longer use cartocdn tiles.
