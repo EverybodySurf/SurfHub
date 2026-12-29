@@ -7,7 +7,9 @@ import { GuadeloupeFeed } from '@/components/feeds/GuadeloupeFeed';
 import { GlobalSurfFeed } from '@/components/feeds/GlobalSurfFeed';
 import SurfMapSection from '@/components/surf-map/SurfMapSection';
 import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
-import { MapPin } from 'lucide-react';
+import { MapPin, X, Loader2 } from 'lucide-react';
+import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
+import type { FeedItem } from '@/hooks/use-feed';
 
 import type { CardSize } from '@/data/hero-collage-data';
 import { heroSets, pickHeroSet } from '@/data/hero-sets';
@@ -40,6 +42,49 @@ export default function HomePage() {
     feed: 'feelgood' as FeedType,
     size: 'square' as CardSize,
   }));
+
+
+  // Homepage video search — same /api/feed door (?q=), results replace
+  // the feed tabs in the same mosaic grid while a query is active.
+  const [searchInput, setSearchInput] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
+  const [searchItems, setSearchItems] = useState<FeedItem[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  // Debounced search-as-you-type (Enter submits immediately via form).
+  useEffect(() => {
+    const q = searchInput.trim();
+    if (!q) { setActiveQuery(''); return; }
+    if (q.length < 3) return;
+    const t = setTimeout(() => setActiveQuery(q), 700);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    if (!activeQuery) { setSearchItems([]); setSearchError(null); return; }
+    let cancelled = false;
+    setSearchLoading(true);
+    setSearchError(null);
+    fetch(`/api/feed?q=${encodeURIComponent(activeQuery)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`API responded with ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setSearchItems(Array.isArray(data.items) ? data.items : []);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setSearchError(e instanceof Error ? e.message : 'Search failed');
+        setSearchItems([]);
+      })
+      .finally(() => { if (!cancelled) setSearchLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeQuery]);
+
+  const clearSearch = () => { setSearchInput(''); setActiveQuery(''); };
 
   const titleOffset = scrollY * 0.3;
   const collageOffset = scrollY * 0.15;
@@ -213,7 +258,14 @@ export default function HomePage() {
       <section ref={feedRef} id="feed-section" className="py-8 px-4 md:px-8 lg:px-12 bg-background snap-start">
         <div className="max-w-6xl mx-auto space-y-5">
           {/* Search bar */}
-          <div className="relative">
+          <form
+            className="relative"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = searchInput.trim();
+              if (q) setActiveQuery(q);
+            }}
+          >
             <svg
               className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60"
               xmlns="http://www.w3.org/2000/svg"
@@ -229,12 +281,28 @@ export default function HomePage() {
             </svg>
             <input
               type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search surf videos..."
-              className="w-full h-12 pl-11 pr-4 rounded-2xl bg-muted/60 border-0 outline-none text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset"
+              aria-label="Search surf videos"
+              className="w-full h-12 pl-11 pr-11 rounded-2xl bg-muted/60 border-0 outline-none text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset"
             />
-          </div>
+            {searchLoading ? (
+              <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60 animate-spin" />
+            ) : searchInput ? (
+              <button
+                type="button"
+                onClick={clearSearch}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted-foreground/70 hover:text-foreground transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
+          </form>
 
-          {/* Feed toggle pills */}
+          {/* Feed toggle pills (hidden while search results are showing) */}
+          {!activeQuery && (
           <div className="flex items-center justify-center relative px-3 py-1.5 rounded-full bg-white/10 dark:bg-black/20 backdrop-blur-md border border-white/15 dark:border-white/8">
             
             <div 
@@ -264,6 +332,7 @@ export default function HomePage() {
               </button>
             ))}
           </div>
+          )}
         </div>
       </section>
       
@@ -272,9 +341,44 @@ export default function HomePage() {
           ═══════════════════════════════════════════════════════════════ */}
       <section className="min-h-screen pb-20 px-4 md:px-8 lg:px-12 bg-background snap-start">
         <div className="max-w-6xl mx-auto">
-          {activeFeed === 'feelgood' && <GoodVibesFeed />}
-          {activeFeed === 'local' && <GuadeloupeFeed />}
-          {activeFeed === 'global' && <GlobalSurfFeed />}
+          {activeQuery ? (
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm text-muted-foreground">
+                  {searchLoading
+                    ? <>Searching for <span className="text-foreground font-medium">“{activeQuery}”</span>…</>
+                    : <>{searchItems.length} result{searchItems.length === 1 ? '' : 's'} for <span className="text-foreground font-medium">“{activeQuery}”</span></>}
+                </h2>
+                <button
+                  onClick={clearSearch}
+                  className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
+                >
+                  <X className="h-3.5 w-3.5" /> Clear search
+                </button>
+              </div>
+              {searchLoading ? (
+                <div className="flex items-center justify-center gap-2 py-20 text-muted-foreground text-sm">
+                  <Loader2 className="h-5 w-5 animate-spin" /> Searching surf videos…
+                </div>
+              ) : searchError ? (
+                <p className="text-center py-20 text-sm text-muted-foreground">
+                  Search hit a snag ({searchError}). Try again in a moment.
+                </p>
+              ) : searchItems.length === 0 ? (
+                <p className="text-center py-20 text-sm text-muted-foreground">
+                  No surf videos found for “{activeQuery}”. Try another search.
+                </p>
+              ) : (
+                <MosaicFeedGrid items={searchItems} />
+              )}
+            </div>
+          ) : (
+            <>
+              {activeFeed === 'feelgood' && <GoodVibesFeed />}
+              {activeFeed === 'local' && <GuadeloupeFeed />}
+              {activeFeed === 'global' && <GlobalSurfFeed />}
+            </>
+          )}
         </div>
         
         <div className="mt-10 text-center">
