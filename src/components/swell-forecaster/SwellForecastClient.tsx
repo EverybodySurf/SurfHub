@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Search, MessageSquareText, Wind, Cloud, Sun, CloudRain, Waves, Thermometer, Navigation, Activity, Star, MapPin } from 'lucide-react';
 import { fetchSwellForecastAction } from '@/app/swell-forecaster/actions';
+import { resolveSpot } from '@/lib/spot-match';
+import { useLanguage } from '@/lib/i18n';
 
 interface ForecastData {
   location: string;
@@ -45,6 +47,15 @@ interface ForecastData {
     difficulty: string;
     optimalConditions: string;
   };
+  resolvedSpot?: {
+    name: string;
+    region?: string;
+    lat: number;
+    lon: number;
+    query: string;
+    corrected: boolean;
+    suggestions?: string[];
+  };
 }
 
 interface SwellForecastClientProps {
@@ -65,6 +76,8 @@ export default function SwellForecastClient({
   const [isLoading, setIsLoading] = useState(false);
   const [searchDateTime, setSearchDateTime] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<{ query: string; names: string[] } | null>(null);
+  const { t } = useLanguage();
 
   // Update local state when shared state changes
   useEffect(() => {
@@ -72,9 +85,21 @@ export default function SwellForecastClient({
     setLocation(sharedLocation || '');
   }, [sharedForecast, sharedLocation]);
 
-  const runSearch = useCallback(async (searchLocation: string) => {
+  const runSearch = useCallback(async (searchLocation: string, force = false) => {
     if (!searchLocation.trim()) return;
 
+    // Ambiguous spot ("anse", voice mishear with several close spots):
+    // offer suggestion chips instead of a silent generic result.
+    // No suggestions at all → let the server geocoder try (worldwide).
+    if (!force) {
+      const resolution = resolveSpot(searchLocation);
+      if (!resolution.match && resolution.suggestions.length > 0) {
+        setSuggestions({ query: searchLocation, names: resolution.suggestions.map((s) => s.spot.name) });
+        setSearchError(null);
+        return;
+      }
+    }
+    setSuggestions(null);
     setIsLoading(true);
     setSearchError(null);
     try {
@@ -140,10 +165,60 @@ export default function SwellForecastClient({
     }
   };
 
+  const suggestionChips = suggestions && (
+    <div className="mt-3 space-y-2">
+      <p className="text-sm text-card-foreground">
+        {t('reports.didYouMean')}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {suggestions.names.map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => { setLocation(name); void runSearch(name, true); }}
+            className="rounded-full border border-teal-400/50 bg-teal-400/10 px-3 py-1.5 text-sm font-medium text-card-foreground hover:bg-teal-400/25 transition-colors"
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const resolved = forecast?.resolvedSpot;
+  const spotName = resolved?.name ?? forecast?.location;
+  const rating = forecast?.surfQuality?.rating ??
+    (forecast ? (forecast.surfabilityScore >= 8 ? 'Excellent' : forecast.surfabilityScore >= 6 ? 'Good' : forecast.surfabilityScore >= 4 ? 'Fair' : 'Poor') : '');
+
   return (
     <div className={`transition-all duration-700 ease-in-out ${
       forecast ? 'max-w-7xl mx-auto space-y-8' : 'space-y-6'
     }`}>
+      {/* Prominent spot identity — which spot am I looking at?
+          (Luis, 2026-12-29: voice "poor louis" gave a score with
+          no clear spot name.) */}
+      {forecast && spotName && (
+        <div className="animate-in slide-in-from-top-2 duration-500">
+          <h2 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground flex items-center gap-3 flex-wrap">
+            <MapPin className="h-9 w-9 text-cyan-400 shrink-0" />
+            {spotName}
+            <span className="text-xl sm:text-2xl font-medium text-muted-foreground">
+              {resolved?.region ? `${resolved.region}, Guadeloupe` : 'Guadeloupe'}
+            </span>
+          </h2>
+          {resolved && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {resolved.lat.toFixed(3)}°, {resolved.lon.toFixed(3)}°
+              {resolved.corrected && (
+                <> · {t('reports.showing', { spot: spotName, query: resolved.query })}</>
+              )}
+            </p>
+          )}
+          <p className="mt-2 text-lg font-medium text-foreground">
+            {t('reports.scoreAt', { score: forecast.surfabilityScore, spot: spotName, rating })}
+          </p>
+        </div>
+      )}
       {/* Top Row: Search Card + Overall Conditions Card (when forecast exists) */}
       {forecast ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in slide-in-from-bottom-4 duration-700">
@@ -178,6 +253,7 @@ export default function SwellForecastClient({
                     </p>
                   )}
                 </div>
+                  {suggestionChips}
               </div>
             </CardContent>
           </Card>
@@ -202,7 +278,7 @@ export default function SwellForecastClient({
               <div className="grid lg:grid-cols-2 gap-6">
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <strong className="text-card-foreground">Wave Score:</strong>
+                    <strong className="text-card-foreground">Wave Score at {spotName}:</strong>
                     <Badge variant="outline" className="text-xl px-4 py-2 font-bold text-card-foreground">
                       {forecast.surfabilityScore}/10
                     </Badge>
@@ -245,6 +321,7 @@ export default function SwellForecastClient({
                 {searchError} Try a spot name like “Le Moule” or “Petit Havre”.
               </p>
             )}
+            {suggestionChips}
           </CardContent>
         </Card>
       )}

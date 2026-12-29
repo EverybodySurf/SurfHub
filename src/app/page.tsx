@@ -77,6 +77,7 @@ export default function HomePage() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [mapOverlayOpen, setMapOverlayOpen] = useState(false);
 
   // Submit a query (Enter or voice final): "surf report <spot>" routes
   // to the forecaster; anything else is a video search.
@@ -275,7 +276,9 @@ export default function HomePage() {
           onClick={() => directoryRef.current?.scrollIntoView({ behavior: 'smooth' })}
           aria-label={t('home.placesPullAria')}
           style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.5rem)' }}
-          className="absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/30 py-2 pl-4 pr-3 text-white shadow-md backdrop-blur-[2px] transition-colors hover:bg-black/50"
+          className={`absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/30 py-2 pl-4 pr-3 text-white shadow-md backdrop-blur-[2px] transition-all duration-300 hover:bg-black/50 ${mapOverlayOpen ? 'pointer-events-none translate-y-2 opacity-0' : 'opacity-100'}`}
+          aria-hidden={mapOverlayOpen}
+          tabIndex={mapOverlayOpen ? -1 : 0}
         >
           <span className="text-[11px] font-medium tracking-wider [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
             {t('home.placesPull')}
@@ -284,7 +287,7 @@ export default function HomePage() {
         </button>
 
         <div className="h-full w-full pt-0">
-          <SurfMapSection />
+          <SurfMapSection onOverlayOpenChange={setMapOverlayOpen} />
         </div>
       </section>
       

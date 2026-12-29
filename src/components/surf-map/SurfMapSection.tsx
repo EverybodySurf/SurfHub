@@ -23,7 +23,11 @@ const UnifiedMap = dynamic(() => import('@/components/surf-map/UnifiedMap'), {
 
 type ViewMode = 'all' | 'spots' | 'amenities';
 
-export default function SurfMapSection() {
+export default function SurfMapSection({ onOverlayOpenChange }: {
+  /** Lets the homepage fade the "Places that pull you in" pill out
+      while the filter sheet / detail panel is open (Luis, 2026-12-29). */
+  onOverlayOpenChange?: (open: boolean) => void;
+} = {}) {
   const [mounted, setMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('all');
@@ -35,6 +39,9 @@ export default function SurfMapSection() {
   const sectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setMounted(true); }, []);
+
+  const overlayOpen = menuOpen || !!selectedSpot || !!selectedAmenity;
+  useEffect(() => { onOverlayOpenChange?.(overlayOpen); }, [overlayOpen, onOverlayOpenChange]);
 
   // Escape closes filter sheet / detail panel
   useEffect(() => {
@@ -156,12 +163,12 @@ export default function SurfMapSection() {
 
         {/* Detail backdrop */}
         {(selectedSpot || selectedAmenity) && (
-          <div className="fixed inset-0 top-0 z-[1050] bg-black/20 backdrop-blur-[1px]" onClick={clearSelection} />
+          <div className="fixed inset-0 top-0 z-[1130] bg-black/20 backdrop-blur-[1px]" onClick={clearSelection} />
         )}
 
         {/* Detail panel */}
         <aside className={cn(
-          'fixed right-0 top-16 bottom-0 z-[1060] w-full sm:w-96 bg-card/95 backdrop-blur-lg border-l border-border shadow-2xl overflow-y-auto transition-transform duration-300',
+          'fixed right-0 top-16 bottom-0 z-[1140] w-full sm:w-96 bg-card/95 backdrop-blur-lg border-l border-border shadow-2xl overflow-y-auto transition-transform duration-300',
           selectedSpot || selectedAmenity ? 'translate-x-0' : 'translate-x-full pointer-events-none',
         )}>
           {selectedSpot && (
@@ -273,7 +280,7 @@ function FilterSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-[1100] bg-black/40 backdrop-blur-sm" onClick={collapse}>
+    <div className="fixed inset-0 z-[1130] bg-black/40 backdrop-blur-sm" onClick={collapse}>
       <div
         ref={sheetRef}
         className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-5 pb-8 max-h-[70vh] overflow-y-auto"
