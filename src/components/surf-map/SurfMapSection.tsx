@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { SurfSpot, guadeloupeSurfSpots } from '@/data/surf-spots-guadeloupe';
 import { Amenity, guadeloupeAmenities } from '@/data/amenities-guadeloupe';
-import { Search, X, SlidersHorizontal } from 'lucide-react';
+import { Search, X, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { amenityTypeLabels, amenityFilterIcons } from './map-constants';
 import { SpotDetailCard } from './SpotDetailCard';
@@ -33,8 +33,6 @@ export default function SurfMapSection() {
   const [sidebarTab, setSidebarTab] = useState<'spots' | 'amenities'>('spots');
   const [menuOpen, setMenuOpen] = useState(false);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const sheetStartY = useRef(0);
-  const [sheetOffset, setSheetOffset] = useState(0);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -118,8 +116,6 @@ export default function SurfMapSection() {
         viewMode={viewMode} onViewModeChange={(m: ViewMode) => { setViewMode(m); clearSelection(); }}
         selectedTypes={selectedTypes} onTypesChange={setSelectedTypes}
         amenityTypes={amenityTypes}
-        sheetOffset={sheetOffset} setSheetOffset={setSheetOffset}
-        sheetStartY={sheetStartY}
         onClose={() => setMenuOpen(false)}
         onClearAll={clearAllFilters}
       />}
@@ -197,9 +193,6 @@ interface FilterSheetProps {
   selectedTypes: Set<string>;
   onTypesChange: (t: Set<string>) => void;
   amenityTypes: string[];
-  sheetOffset: number;
-  setSheetOffset: (n: number) => void;
-  sheetStartY: React.MutableRefObject<number>;
   onClose: () => void;
   onClearAll: () => void;
 }
@@ -209,55 +202,119 @@ function FilterSheet({
   viewMode, onViewModeChange,
   selectedTypes, onTypesChange,
   amenityTypes,
-  sheetOffset, setSheetOffset,
-  sheetStartY, onClose, onClearAll,
+  onClose, onClearAll,
 }: FilterSheetProps) {
+  // Smooth drag (Luis, 2026-12-29): transform-only, written straight to
+  // the DOM node inside rAF — no React state per move, so no re-render
+  // or layout thrash. No transition while dragging; on release, snap by
+  // velocity/distance with a spring-ish ease. Three close methods:
+  // click-off backdrop, chevron/X click, drag-down flick.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number; offset: number; raf: number; active: boolean }>(
+    { startY: 0, lastY: 0, lastT: 0, velocity: 0, offset: 0, raf: 0, active: false },
+  );
+  const closing = useRef(false);
+
+  const animateTo = (target: string, ms: number, ease: string, done?: () => void) => {
+    const el = sheetRef.current;
+    if (!el) { done?.(); return; }
+    el.style.transition = `transform ${ms}ms ${ease}`;
+    el.style.transform = target;
+    if (done) window.setTimeout(done, ms);
+  };
+
+  const collapse = () => {
+    if (closing.current) return;
+    closing.current = true;
+    navigator.vibrate?.(10);
+    animateTo('translateY(105%)', 280, 'cubic-bezier(0.32, 0.72, 0, 1)', onClose);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (closing.current) return;
+    const d = drag.current;
+    d.active = true;
+    d.startY = d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    d.velocity = 0;
+    d.offset = 0;
+    const el = sheetRef.current;
+    if (el) el.style.transition = 'none';
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d.active || closing.current) return;
+    const dt = e.timeStamp - d.lastT;
+    if (dt > 0) d.velocity = (e.clientY - d.lastY) / dt; // px/ms
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    d.offset = Math.max(0, e.clientY - d.startY);
+    if (!d.raf) {
+      d.raf = requestAnimationFrame(() => {
+        d.raf = 0;
+        const el = sheetRef.current;
+        if (el && d.active) el.style.transform = `translate3d(0, ${d.offset}px, 0)`;
+      });
+    }
+  };
+
+  const onPointerUp = () => {
+    const d = drag.current;
+    if (!d.active) return;
+    d.active = false;
+    if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
+    // Flick down or drag past threshold → collapse; else spring back.
+    if (d.velocity > 0.5 || d.offset > 90) collapse();
+    else animateTo('translate3d(0, 0, 0)', 380, 'cubic-bezier(0.22, 1.4, 0.36, 1)');
+    d.offset = 0;
+    d.velocity = 0;
+  };
+
   return (
-    <div className="fixed inset-0 z-[1100] bg-black/40 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[1100] bg-black/40 backdrop-blur-sm" onClick={collapse}>
       <div
+        ref={sheetRef}
         className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-5 pb-8 max-h-[70vh] overflow-y-auto"
-        style={{
-          overscrollBehavior: 'contain',
-          // No transition while dragging — it fought every touchmove
-          // and made the drag stutter (Luis, 2026-12-29).
-          transition: sheetOffset > 0 ? 'none' : 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)',
-          willChange: 'transform',
-          ...(sheetOffset > 0 ? { transform: `translateY(${sheetOffset}px)` } : {}),
-        }}
+        style={{ overscrollBehavior: 'contain', willChange: 'transform' }}
         onClick={(e) => e.stopPropagation()}
-        onTouchStart={(e) => { sheetStartY.current = e.touches[0].clientY; }}
-        onTouchMove={(e) => {
-          const dy = e.touches[0].clientY - sheetStartY.current;
-          if (dy > 0) {
-            e.preventDefault();
-            // rAF-throttle: one state update per frame, no stutter.
-            const el = e.currentTarget;
-            if (!(el as any)._dragRaf) {
-              (el as any)._dragRaf = requestAnimationFrame(() => {
-                (el as any)._dragRaf = 0;
-                setSheetOffset(Math.max(0, dy));
-              });
-            }
-          }
-        }}
-        onTouchEnd={() => {
-          if (sheetOffset > 80) { navigator.vibrate?.(10); onClose(); }
-          setSheetOffset(0);
-        }}
       >
-        <div className="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-4" />
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-lg font-bold flex items-center gap-2">
-            <SlidersHorizontal className="h-5 w-5 text-cyan-400" />
-            Map Filters
-          </h3>
-          <button
-            onClick={onClose}
-            aria-label="Close map filters"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-5 w-5" />
-          </button>
+        {/* Handle + header: drag zone (touch-action none so the browser
+            never steals the gesture for scrolling) */}
+        <div
+          className="-mx-5 -mt-5 px-5 pt-3 pb-1 cursor-grab active:cursor-grabbing select-none"
+          style={{ touchAction: 'none' }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          <div className="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-3" />
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-lg font-bold flex items-center gap-2">
+              <SlidersHorizontal className="h-5 w-5 text-cyan-400" />
+              Map Filters
+            </h3>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={collapse}
+                onPointerDown={(e) => e.stopPropagation()}
+                aria-label="Collapse map filters"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <ChevronDown className="h-6 w-6" />
+              </button>
+              <button
+                onClick={collapse}
+                onPointerDown={(e) => e.stopPropagation()}
+                aria-label="Close map filters"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="relative mb-4">
