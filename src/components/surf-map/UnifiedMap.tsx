@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { SurfSpot } from '@/data/surf-spots-guadeloupe';
@@ -44,6 +44,8 @@ export default function UnifiedMap({
   const spotMarkersRef = useRef<L.Marker[]>([]);
   const amenityMarkersRef = useRef<L.Marker[]>([]);
   const zoomContainerRef = useRef<HTMLDivElement>(null);
+  const [showGestureHint, setShowGestureHint] = useState(false);
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guadeloupeCenter: L.LatLngExpression = [16.25, -61.55];
   const defaultZoom = 10;
 
@@ -70,6 +72,20 @@ export default function UnifiedMap({
           if (e.touches.length >= 2) {
             mapRef.current?.dragging.enable();
             el.style.touchAction = 'none';
+            // Two fingers = they got it; dismiss hint immediately.
+            if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+            setShowGestureHint(false);
+          } else if (e.touches.length === 1) {
+            // First one-finger touch: teach the gesture once per device
+            // (Luis, 2026-12-29, cooperative gestures + first-touch hint).
+            try {
+              if (!localStorage.getItem('surfhub-map-gesture-hint')) {
+                localStorage.setItem('surfhub-map-gesture-hint', '1');
+                setShowGestureHint(true);
+                if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+                hintTimerRef.current = setTimeout(() => setShowGestureHint(false), 2000);
+              }
+            } catch { /* private mode: skip hint */ }
           }
         }, { passive: true });
         const release = (e: TouchEvent) => {
@@ -231,12 +247,28 @@ export default function UnifiedMap({
         .dark .marker-hover-card .card-meta { color: #9ca3af; }
         .dark .marker-hover-card .card-desc { color: #d1d5db; }
         .dark .marker-hover-card .card-footer { color: #60a5fa; border-top-color: #374151; }
+        .gesture-hint { animation: gesture-hint-fade 2s ease forwards; }
+        @keyframes gesture-hint-fade {
+          0% { opacity: 0; transform: translateY(6px); }
+          15% { opacity: 1; transform: translateY(0); }
+          75% { opacity: 1; }
+          100% { opacity: 0; }
+        }
       `}</style>
       {/* Custom zoom controls */}
       <div ref={zoomContainerRef} className="absolute top-24 sm:top-16 right-4 z-[1000] flex flex-col gap-1">
         <button className="custom-zoom-in h-9 w-9 rounded-xl bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 active:from-teal-600 active:to-cyan-700 text-white flex items-center justify-center text-lg font-bold transition-all shadow-md cursor-pointer border-none" aria-label="Zoom in">+</button>
         <button className="custom-zoom-out h-9 w-9 rounded-xl bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 active:from-teal-600 active:to-cyan-700 text-white flex items-center justify-center text-lg font-bold transition-all shadow-md cursor-pointer border-none" aria-label="Zoom out">−</button>
       </div>
+      {showGestureHint && (
+        <div className="pointer-events-none absolute inset-0 z-[1100] flex items-center justify-center" aria-hidden="true">
+          <div className="gesture-hint rounded-full border border-white/25 bg-black/45 px-5 py-2.5 text-sm font-medium text-white shadow-lg backdrop-blur-[2px] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+            {typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('fr')
+              ? 'Utilisez deux doigts pour déplacer la carte'
+              : 'Use two fingers to move the map'}
+          </div>
+        </div>
+      )}
       <div ref={containerRef} style={{ height: '100%', width: '100%' }} className="z-0 rounded-lg" />
     </div>
   );

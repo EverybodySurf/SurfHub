@@ -8,7 +8,7 @@ import { GuadeloupeFeed } from '@/components/feeds/GuadeloupeFeed';
 import { GlobalSurfFeed } from '@/components/feeds/GlobalSurfFeed';
 import SurfMapSection from '@/components/surf-map/SurfMapSection';
 import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
-import { MapPin, X, Loader2, ChevronUp, ChevronDown } from 'lucide-react';
+import { MapPin, X, Loader2, ChevronDown } from 'lucide-react';
 import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import { HomeDirectorySection } from '@/components/directory/HomeDirectorySection';
@@ -263,22 +263,12 @@ export default function HomePage() {
           </div>
         </div>
         
-        {/* Map escape chevrons (Luis, 2026-12-29): on tablet/mobile the
-            full-viewport map can trap page scroll, and Safari's bottom
-            bar covered the old bottom arrow. Two always-visible key
-            points — top back to hero, bottom on to directory — clear of
-            Safari chrome and the collapsed-header logo zone, usable
-            without uncollapsing the header. Pills 30% opaque / 70% see-through
-            (Luis, 2026-12-29) so the map shows through. z above Leaflet panes/
-            controls (≤1100), below header (1200) and modals. */}
-        <button
-          onClick={() => heroRef.current?.scrollIntoView({ behavior: 'smooth' })}
-          aria-label="Scroll up, back to the top"
-          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 6.5rem)' }}
-          className="absolute left-1/2 z-[1120] flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border border-white/25 bg-black/30 text-white shadow-md backdrop-blur-[2px] transition-colors hover:bg-black/50"
-        >
-          <ChevronUp className="h-6 w-6 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" />
-        </button>
+        {/* Bottom storytelling pill (Luis, 2026-12-29, options 1+2):
+            cooperative gestures + first-touch hint handle map escape, so
+            no top chevron; this pill stays as the doorway into the
+            directory. 30% opaque / 70% see-through, clear of Safari's
+            bottom bar. z above Leaflet panes/controls (≤1100), below
+            header (1200) and modals. */}
         <button
           onClick={() => directoryRef.current?.scrollIntoView({ behavior: 'smooth' })}
           aria-label="Scroll down to Places that pull you in"
