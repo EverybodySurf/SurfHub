@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { Waves, List, MapPin, BarChart3, Users, ShoppingBag, Menu, LayoutDashboard, SlidersHorizontal, X, CircleUserRound, LogOut, ChevronDown, ChevronUp } from 'lucide-react';
+import { Waves, List, MapPin, BarChart3, Users, ShoppingBag, Menu, LayoutDashboard, SlidersHorizontal, X, CircleUserRound, LogOut, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggleButton } from '@/components/theme/theme-toggle-button';
 import type { Session } from '@supabase/supabase-js';
@@ -40,7 +40,6 @@ export function Header() {
   // Text: dark on scrollable pages, white on fullscreen pages (like home, surf-map) when not scrolled
   const isFullscreenPage = isHomePage || pathname?.startsWith('/surf-map');
   const textColor = isScrolled || !isFullscreenPage ? 'text-neutral-600 dark:text-neutral-200' : 'text-white';
-  const menuIconColor = 'text-white'; // hamburger sits on a dark pill — always visible
 
   const navItems = [
     { href: '/', label: 'Home', icon: Waves },
@@ -94,20 +93,22 @@ export function Header() {
             {/* Hamburger menu — works on all screen sizes */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="relative z-20 rounded-full bg-black/35 p-2.5 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-colors hover:bg-black/50"
+              className="relative z-20 p-2.5 rounded-lg hover:bg-white/10 transition-colors"
               aria-label="Menu"
             >
-              <Menu className={`size-6 duration-200 ${menuIconColor} ${menuOpen ? 'rotate-180 scale-0 opacity-0' : ''}`} />
-              <X className={`absolute inset-0 m-auto size-6 duration-200 ${menuIconColor} ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-180 scale-0 opacity-0'}`} />
+              <Menu className={`size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-180 scale-0 opacity-0' : ''}`} />
+              <X className={`absolute inset-0 m-auto size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-180 scale-0 opacity-0'}`} />
             </button>
 
-            {/* Hide header button — collapses header to the small top-center pill */}
+            {/* Hide header button */}
             <button
               onClick={() => { setHeaderHidden(true); setMenuOpen(false); }}
-              className="ml-1.5 rounded-full bg-black/35 p-2 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-colors hover:bg-black/50"
+              className="p-2 rounded-lg hover:bg-white/10 transition-colors opacity-40 hover:opacity-100"
               aria-label="Hide header"
             >
-              <ChevronUp className="h-4 w-4 text-white" />
+              <svg className={`h-4 w-4 ${textColor}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="18 15 12 9 6 15" />
+              </svg>
             </button>
           </div>
         </div>
@@ -171,14 +172,16 @@ export function Header() {
       </nav>
     </header>
 
-      {/* Collapsed header pill — small logo + chevron, top-center, brings header back.
-          Dark blurred pill + ring so it stays visible over hero, map, and light
-          sections alike (the old bare pink icons washed out and were easy to miss);
-          ≥40px tap target, safe-area aware, above map/sticky layers, below modals. */}
+      {/* Header toggle button — appears when header is hidden.
+          Original look Luis loved (Luis, 2026-12-29): bare small pink
+          Waves + chevron, top-center, no pill/background. Hardening is
+          invisible only: full-opacity pink (was /70), a soft drop shadow
+          so it reads over light map/feed sections, a >=40px tap target
+          via padding, safe-area offset, z above map/sticky, below modals. */}
       <button
         onClick={() => setHeaderHidden(false)}
-        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 0.5rem)' }}
-        className={`fixed left-1/2 z-[1250] flex min-h-10 min-w-14 -translate-x-1/2 items-center justify-center gap-0.5 rounded-full bg-black/45 px-3 py-2 shadow-lg ring-1 ring-white/30 backdrop-blur-md transition-all duration-300 hover:bg-black/60 ${
+        style={{ top: 'env(safe-area-inset-top, 0px)' }}
+        className={`fixed left-1/2 z-[1250] flex min-h-10 min-w-14 -translate-x-1/2 items-start justify-center gap-0.5 pt-2 transition-all duration-300 [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.45))] ${
           headerHidden
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none -translate-y-16 opacity-0'
@@ -187,8 +190,8 @@ export function Header() {
         aria-hidden={!headerHidden}
         tabIndex={headerHidden ? 0 : -1}
       >
-        <Waves className="h-4 w-4 text-pink-400" />
-        <ChevronDown className="h-3.5 w-3.5 text-white" />
+        <Waves className="h-4 w-4 text-pink-500" />
+        <ChevronDown className="h-3 w-3 text-pink-500" />
       </button>
     </>
   );

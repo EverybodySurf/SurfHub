@@ -144,6 +144,9 @@ export interface FeedDateGroup {
   key: string;
   label: string;
   items: FeedItem[];
+  /** Newest / oldest publish dates in the group (dated groups only). */
+  newestDate?: Date;
+  oldestDate?: Date;
 }
 
 /**
@@ -165,11 +168,112 @@ export function groupFeedItemsByDate(items: FeedItem[], now = new Date()): FeedD
   for (const { item, date } of dated) {
     const key = dayKey(date);
     const last = groups[groups.length - 1];
-    if (last && last.key === key) last.items.push(item);
-    else groups.push({ key, label: groupLabel(key, date, now), items: [item] });
+    if (last && last.key === key) {
+      last.items.push(item);
+      last.oldestDate = date;
+    } else {
+      groups.push({
+        key,
+        label: groupLabel(key, date, now),
+        items: [item],
+        newestDate: date,
+        oldestDate: date,
+      });
+    }
   }
   if (undated.length) groups.push({ key: 'earlier', label: 'Earlier', items: undated });
   return groups;
+}
+
+
+/** Short date parts in Guadeloupe time, for range labels. */
+function shortDateParts(date: Date): { month: string; day: string; year: string } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: FEED_TIME_ZONE,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return { month: get('month'), day: get('day'), year: get('year') };
+}
+
+/** "Dec 24 – 26", "Nov 30 – Dec 2", "Dec 26 – Today", "Yesterday – Today". */
+function rangeLabel(oldest: Date, newest: Date, now: Date): string {
+  const todayKey = dayKey(now);
+  const yesterdayKey = dayKey(new Date(now.getTime() - 86_400_000));
+  const newestName =
+    dayKey(newest) === todayKey ? 'Today' : dayKey(newest) === yesterdayKey ? 'Yesterday' : null;
+  const oldestName =
+    dayKey(oldest) === yesterdayKey && newestName === 'Today' ? 'Yesterday' : null;
+  if (oldestName && newestName) return `${oldestName} – ${newestName}`;
+
+  const from = shortDateParts(oldest);
+  const to = shortDateParts(newest);
+  if (newestName) return `${from.month} ${from.day} – ${newestName}`;
+  if (from.year !== to.year)
+    return `${from.month} ${from.day}, ${from.year} – ${to.month} ${to.day}, ${to.year}`;
+  if (from.month === to.month) return `${from.month} ${from.day} – ${to.day}`;
+  return `${from.month} ${from.day} – ${to.month} ${to.day}`;
+}
+
+function combineGroups(groups: FeedDateGroup[], now: Date): FeedDateGroup {
+  if (groups.length === 1) return groups[0];
+  const newestDate = groups[0].newestDate;
+  const oldestDate = groups[groups.length - 1].oldestDate;
+  return {
+    key: groups.map((group) => group.key).join('+'),
+    label:
+      newestDate && oldestDate ? rangeLabel(oldestDate, newestDate, now) : groups[0].label,
+    items: groups.flatMap((group) => group.items),
+    newestDate,
+    oldestDate,
+  };
+}
+
+/**
+ * Sparse days merge with their neighbours instead of stretching
+ * (Luis, 2026-12-29: Local must keep the same masonry as Global /
+ * Feel Good — vertical varied tiles, full width, no blank right
+ * column, no full-horizontal banners). Consecutive day groups
+ * accumulate until they hold at least `minItems` posts (the column
+ * count, so every column gets a tile), then render under one
+ * date-range header ("Dec 24 – 26"). A trailing sparse remainder
+ * folds into the previous group. Only a feed whose dated total is
+ * below `minItems` renders a small group — still fixed columns and
+ * masonry-sized tiles, never stretched. The undated "Earlier" group
+ * never merges into a dated header. Well-filled days (Global,
+ * Feel Good) pass through untouched with their own Today / Yesterday
+ * / weekday headers.
+ */
+export function mergeSparseDateGroups(
+  groups: FeedDateGroup[],
+  minItems: number,
+  now = new Date(),
+): FeedDateGroup[] {
+  const dated = groups.filter((group) => group.key !== 'earlier');
+  const earlier = groups.filter((group) => group.key === 'earlier');
+
+  const merged: FeedDateGroup[] = [];
+  let buffer: FeedDateGroup[] = [];
+  let bufferCount = 0;
+  for (const group of dated) {
+    buffer.push(group);
+    bufferCount += group.items.length;
+    if (bufferCount >= minItems) {
+      merged.push(combineGroups(buffer, now));
+      buffer = [];
+      bufferCount = 0;
+    }
+  }
+  if (buffer.length) {
+    if (merged.length) {
+      merged[merged.length - 1] = combineGroups([merged[merged.length - 1], ...buffer], now);
+    } else {
+      merged.push(combineGroups(buffer, now));
+    }
+  }
+  return [...merged, ...earlier];
 }
 
 /** Responsive column count matching the old CSS: 2 phone, 3 sm, 4 xl. */
@@ -198,13 +302,6 @@ function useColumnCount(): number {
  * each column stacks downward from there. Deterministic — no browser
  * column balancing can reshuffle the opening.
  */
-/** Columns actually used for a group: never more than its item count,
- * so sparse days (Local feed) stretch full width instead of leaving
- * empty columns on the right (Luis, 2026-12-29). */
-export function effectiveColumnCount(itemCount: number, columnCount: number): number {
-  return Math.max(1, Math.min(columnCount, itemCount));
-}
-
 export function distributeRoundRobin<T>(items: T[], columnCount: number): T[][] {
   const columns: T[][] = Array.from({ length: columnCount }, () => []);
   items.forEach((item, index) => columns[index % columnCount].push(item));
@@ -219,18 +316,19 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
   const columnCount = useColumnCount();
   if (items.length === 0) return null;
 
-  // Date sections (Today / Yesterday / weekday-date / Earlier). The
-  // masonry size rhythm resets per group, so each day opens with the
-  // medium → big vertical → mini sequence. Ungrouped (search) is one
-  // section with no header.
+  // Date sections (Today / Yesterday / weekday-date / merged sparse
+  // ranges / Earlier). Fixed column count and the masonry size rhythm
+  // reset per group, so each section opens with the medium → big
+  // vertical → mini sequence and fills the full width. Ungrouped
+  // (search) is one section with no header.
   const groups: FeedDateGroup[] = groupByDate
-    ? groupFeedItemsByDate(items)
+    ? mergeSparseDateGroups(groupFeedItemsByDate(items), columnCount)
     : [{ key: 'all', label: '', items }];
   // A lone undated group (fallback content) gets no "Earlier" header.
   const showHeaders = groupByDate && !(groups.length === 1 && groups[0].key === 'earlier');
 
-  const renderTile = (groupSize: number) => ({ item, index }: { item: FeedItem; index: number }) => {
-    const aspect = groupSize === 1 ? 'aspect-[16/10]' : tileAspect(item, index);
+  const renderTile = ({ item, index }: { item: FeedItem; index: number }) => {
+    const aspect = tileAspect(item, index);
 
     if (isYoutubeItem(item)) {
       const props = toYoutubePlayerProps(item);
@@ -303,7 +401,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
       <div className="flex flex-col gap-8">
         {groups.map((group) => {
           const indexed = mosaicOrder(group.items).map((item, index) => ({ item, index }));
-          const columns = distributeRoundRobin(indexed, effectiveColumnCount(indexed.length, columnCount));
+          const columns = distributeRoundRobin(indexed, columnCount);
           return (
             <section key={group.key} aria-label={group.label || undefined}>
               {showHeaders && (
@@ -320,7 +418,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
               <div className="flex items-start gap-2.5 sm:gap-3">
                 {columns.map((column, columnIndex) => (
                   <div key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3">
-                    {column.map(renderTile(indexed.length))}
+                    {column.map(renderTile)}
                   </div>
                 ))}
               </div>
