@@ -1,19 +1,12 @@
 import type { Metadata } from 'next';
-import { Users } from 'lucide-react';
-import { ComingSoonPage } from '@/components/coming-soon';
+import { ForumClient } from '@/components/forum/ForumClient';
 
 export const metadata: Metadata = {
-  title: 'Forum - SurfHub',
-  description: 'Connect with fellow surfers, share condition reports, and ask questions — coming soon.',
+  title: 'Forum — Speak Your Truth | SurfHub',
+  description:
+    'The SurfHub community forum: board rentals, today\u2019s conditions, spot stories and surf history, etiquette, gear, and meetups in Guadeloupe. No account — just your name and your voice.',
 };
 
 export default function ForumPage() {
-  return (
-    <ComingSoonPage
-      icon={Users}
-      title="Community Forum"
-      description="Join the conversation, swap local knowledge, and be part of the SurfHub community. Launching soon."
-      hint="Forum"
-    />
-  );
+  return <ForumClient />;
 }
