@@ -130,8 +130,15 @@ export default function SurfMapSection({ onOverlayOpenChange }: {
       {/* Map + Details */}
       <main className="flex-1 flex overflow-hidden">
         <div className="flex-1 relative">
-          {/* FAB — anchored to map container bottom-right, like zoom buttons */}
-          <div className={`absolute bottom-24 sm:bottom-16 right-4 ${menuOpen ? 'z-[1150]' : 'z-[1050]'} flex flex-row items-center gap-3`}>
+          {/* FAB — anchored to map container bottom-right, like zoom buttons.
+              Hidden while the sheet is open (Luis, 2026-12-29): the sheet's
+              chevron is the collapse affordance, no big blue X competing.
+              When collapsed it returns as the obvious way back in, with a
+              badge when filters are active. */}
+          <div className={cn(
+            'absolute bottom-24 sm:bottom-16 right-4 z-[1050] flex flex-row items-center gap-3 transition-all duration-300',
+            menuOpen ? 'pointer-events-none translate-y-3 opacity-0' : 'translate-y-0 opacity-100',
+          )}>
             {hasActiveFilters && (
               <button onClick={clearAllFilters}
                 className="bg-gradient-to-br from-pink-500 to-purple-600 text-white text-xs font-medium px-3 py-1.5 rounded-full shadow-lg hover:from-pink-600 hover:to-purple-700 transition-all active:scale-95"
@@ -139,10 +146,13 @@ export default function SurfMapSection({ onOverlayOpenChange }: {
                 Clear filters
               </button>
             )}
-            <button onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label={menuOpen ? 'Close map filters' : 'Open map filters'}
-              className="h-14 w-14 rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 text-white shadow-xl flex items-center justify-center active:scale-95 transition-all shrink-0"
+            <button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-label="Open map filters"
+              className="relative h-14 w-14 rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 text-white shadow-xl flex items-center justify-center active:scale-95 transition-all shrink-0"
             >
-              {menuOpen ? <X className="h-6 w-6" /> : <SlidersHorizontal className="h-6 w-6" />}
+              <SlidersHorizontal className="h-6 w-6" />
+              {hasActiveFilters && (
+                <span aria-hidden className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-background bg-pink-500" />
+              )}
             </button>
           </div>
           {mounted ? (
@@ -214,8 +224,9 @@ function FilterSheet({
   // Smooth drag (Luis, 2026-12-29): transform-only, written straight to
   // the DOM node inside rAF — no React state per move, so no re-render
   // or layout thrash. No transition while dragging; on release, snap by
-  // velocity/distance with a spring-ish ease. Three close methods:
-  // click-off backdrop, chevron/X click, drag-down flick.
+  // velocity/distance with a spring-ish ease. Collapse methods
+  // (Luis, 2026-12-29): click-off backdrop, chevron click, drag-down
+  // flick — chevron means collapse, filters stay on; no X/cancel.
   const sheetRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number; offset: number; raf: number; active: boolean }>(
     { startY: 0, lastY: 0, lastT: 0, velocity: 0, offset: 0, raf: 0, active: false },
@@ -303,24 +314,14 @@ function FilterSheet({
               <SlidersHorizontal className="h-5 w-5 text-cyan-400" />
               Map Filters
             </h3>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={collapse}
-                onPointerDown={(e) => e.stopPropagation()}
-                aria-label="Collapse map filters"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <ChevronDown className="h-6 w-6" />
-              </button>
-              <button
-                onClick={collapse}
-                onPointerDown={(e) => e.stopPropagation()}
-                aria-label="Close map filters"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+            <button
+              onClick={collapse}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label="Collapse map filters"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ChevronDown className="h-7 w-7" />
+            </button>
           </div>
         </div>
 
