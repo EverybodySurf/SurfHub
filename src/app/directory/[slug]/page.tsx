@@ -31,42 +31,74 @@ export default async function DirectoryEntryPage(
   const nearby = nearbyEntries(entry);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-16 pt-24">
-      <Link href="/directory" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-        <ArrowLeft className="h-4 w-4" /> Directory
-      </Link>
-
-      <div className="relative mt-4 aspect-[16/9] overflow-hidden rounded-3xl shadow-lg sm:aspect-[21/9]">
+    <main className="pb-16">
+      {/* Visual first (Luis, 2026-12-28): the image IS the page —
+          ~3/4 of the viewport, full-bleed, title overlaid. Info
+          lives in the compact quarter below. Amenities without a
+          real photo keep a graceful gradient placeholder, shorter. */}
+      <section
+        className={`relative mt-16 w-full overflow-hidden ${
+          entry.image ? 'h-[75svh] min-h-[480px]' : 'h-[55svh] min-h-[380px]'
+        }`}
+      >
         {entry.image ? (
           <Image
             src={entry.image}
             alt={`${entry.name}, Guadeloupe`}
             fill
             priority
-            sizes="(max-width: 1024px) 100vw, 1024px"
-            className="object-cover"
+            sizes="100vw"
+            className="object-cover object-center"
           />
         ) : (
-          <div className={`h-full w-full bg-gradient-to-br ${categoryGradient(entry.category)}`} />
+          <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${categoryGradient(entry.category)}`}>
+            <Waves className="h-32 w-32 text-white/25" aria-hidden />
+          </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-5 pt-16 text-white sm:p-7">
-          <p className="text-xs font-semibold uppercase tracking-widest text-white/85">{entry.categoryLabel}</p>
-          <h1 className="mt-1 text-3xl font-extrabold leading-tight sm:text-4xl">{entry.name}</h1>
-          <p className="mt-1 flex items-center gap-1 text-sm text-white/90">
-            <MapPin className="h-4 w-4" /> {entry.address ?? entry.area}
-          </p>
-        </div>
-      </div>
-      {entry.imageNote && (
-        <p className="mt-2 text-xs text-muted-foreground">{entry.imageNote}</p>
-      )}
-      {!entry.image && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Photo coming soon — we would rather show a placeholder than someone else&apos;s picture.
-        </p>
-      )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
 
-      <div className="mt-8 grid gap-8 md:grid-cols-[1fr_280px]">
+        <Link
+          href="/directory"
+          className="absolute left-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-black/40 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/60 sm:left-6"
+        >
+          <ArrowLeft className="h-4 w-4" /> Directory
+        </Link>
+        {!entry.image && (
+          <p className="absolute right-4 top-4 z-10 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm sm:right-6">
+            Photo coming soon
+          </p>
+        )}
+
+        <div className="absolute inset-x-0 bottom-0 z-10">
+          <div className="mx-auto max-w-6xl px-4 pb-8 text-white sm:px-6 sm:pb-10">
+            <p className="text-xs font-semibold uppercase tracking-widest text-white/85">
+              {entry.categoryLabel}
+            </p>
+            <h1 className="mt-2 max-w-3xl text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">
+              {entry.name}
+            </h1>
+            <p className="mt-3 flex items-center gap-1.5 text-base text-white/90">
+              <MapPin className="h-4 w-4 shrink-0" /> {entry.address ?? entry.area}
+            </p>
+            {entry.facts.length > 0 && (
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {entry.facts.slice(0, 3).map((f) => (
+                  <li
+                    key={f.label}
+                    className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm"
+                  >
+                    {f.label}: {f.value}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Info quarter: story + facts, compact */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <div className="mt-8 grid gap-8 md:grid-cols-[1fr_300px]">
         <section>
           <h2 className="text-xl font-bold">The story</h2>
           <p className="mt-2 text-lg leading-relaxed text-muted-foreground">{entry.story}</p>
@@ -76,6 +108,14 @@ export default async function DirectoryEntryPage(
           <p className="mt-4 text-xs uppercase tracking-wider text-muted-foreground">
             Story: SurfHub editorial, from local directory data
           </p>
+          {entry.imageNote && (
+            <p className="mt-1 text-xs text-muted-foreground">{entry.imageNote}</p>
+          )}
+          {!entry.image && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              We would rather show a placeholder than someone else&apos;s picture.
+            </p>
+          )}
         </section>
 
         <aside className="h-fit rounded-2xl border bg-card p-5 shadow-sm">
@@ -140,6 +180,7 @@ export default async function DirectoryEntryPage(
           </div>
         </section>
       )}
+      </div>
     </main>
   );
 }
