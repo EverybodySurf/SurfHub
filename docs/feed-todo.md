@@ -43,3 +43,4 @@ Already done locally on staging, awaiting push:
 - Needs: low-friction posting, spam/abuse moderation, Luis admin delete/pin.
 
 - PROMOTED staging → main/production 2026-12-28 evening per Luis approval (landing, map, Local/Global/Feel Good feeds feel good).
+- Directory redesign DONE on staging 2026-12-28 evening (Luis approved starting): Airbnb-style masonry, 56 entries (22 beaches/spots + 34 amenities), image+story cards, category chips, instant accent-insensitive search with synonyms, /directory/[slug] detail pages with story/facts/nearby, low-key spots get no pin. Photo gaps: no real place photos in data — spots use illustrative hero surf imagery (labeled), amenities use designed gradient/icon placeholders; Luis to supply real photos. Awaiting Luis eyeball on staging before main.
