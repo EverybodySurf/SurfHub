@@ -1,16 +1,19 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import type { FeedItem } from '@/hooks/use-feed';
 import { isYoutubeItem, toYoutubePlayerProps } from '@/lib/youtube-utils';
 import { YouTubePlayer } from '@/components/feeds/YouTubePlayer';
 import { InstagramCard } from '@/components/feeds/InstagramCard';
 
 /**
- * Pinterest-style masonry feed (Luis, 2026-12-28): true masonry via CSS
- * columns — tiles flow down each column at varied heights, tight gaps,
- * image-first with rounded corners. One mixed wall instead of separate
- * YouTube / Instagram blocks.
+ * Pinterest-style masonry feed (Luis, 2026-12-28): manual flex columns
+ * with round-robin assignment — NOT CSS columns, whose balancing placed
+ * the opening mini tile top-left and pushed the big vertical right.
+ * Round-robin guarantees deterministic placement and Luis's left-to-right
+ * reading: item 1 (big vertical) top-left, next tiles fill rightward
+ * across the top row, then continue. Tight gaps, image-first, rounded
+ * corners. One mixed wall instead of separate YouTube / Instagram blocks.
  *
  * Tile shapes (aspect varies deterministically per tile for the Pinterest
  * rhythm; crops stay gentle so landscape video is never awkwardly cut):
@@ -41,7 +44,7 @@ export function isInstagramItem(item: FeedItem): boolean {
 }
 
 // Rhythm (Luis, 2026-12-28 evening): open with the bigger vertical
-// top-left, a mini tile right under it, then the vertical rhythm
+// top-left, a mini tile next in the top row, then the vertical rhythm
 // continues mixed with landscape anchors and photos. With column flow
 // this keeps every column mixed instead of one column collecting all
 // the tall tiles. If a feed has no tall item, mosaicOrder falls back
@@ -81,7 +84,7 @@ const ASPECTS: Record<TileKind, string[]> = {
 };
 
 function tileAspect(item: FeedItem, index: number): string {
-  // Opening rhythm: hero vertical at full 9:16, mini tile under it.
+  // Opening rhythm: hero vertical at full 9:16, mini tile next.
   if (index === 0 && tileKind(item) === 'tall') return 'aspect-[9/16]';
   if (index === 1) return 'aspect-square';
   const options = ASPECTS[tileKind(item)];
@@ -96,47 +99,88 @@ interface MosaicFeedGridProps {
   renderOther?: (item: FeedItem) => ReactNode;
 }
 
+/** Responsive column count matching the old CSS: 2 phone, 3 sm, 4 xl. */
+function columnCountForWidth(width: number): number {
+  if (width >= 1280) return 4;
+  if (width >= 640) return 3;
+  return 2;
+}
+
+function subscribeToResize(onChange: () => void): () => void {
+  window.addEventListener('resize', onChange);
+  return () => window.removeEventListener('resize', onChange);
+}
+
+function useColumnCount(): number {
+  return useSyncExternalStore(
+    subscribeToResize,
+    () => columnCountForWidth(window.innerWidth),
+    () => 2,
+  );
+}
+
+/**
+ * Round-robin distribution: item i goes to column i % columnCount, so
+ * the top row reads left-to-right in feed order (item 1 top-left) and
+ * each column stacks downward from there. Deterministic — no browser
+ * column balancing can reshuffle the opening.
+ */
+export function distributeRoundRobin<T>(items: T[], columnCount: number): T[][] {
+  const columns: T[][] = Array.from({ length: columnCount }, () => []);
+  items.forEach((item, index) => columns[index % columnCount].push(item));
+  return columns;
+}
+
 export function MosaicFeedGrid({ items, renderOther }: MosaicFeedGridProps) {
   const ordered = mosaicOrder(items);
+  const columnCount = useColumnCount();
   if (ordered.length === 0) return null;
 
-  return (
-    <div className="columns-2 sm:columns-3 xl:columns-4 gap-2.5 sm:gap-3 [column-fill:_balance]">
-      {ordered.map((item, index) => {
-        const aspect = tileAspect(item, index);
-        const tileClass = 'mb-2.5 sm:mb-3 break-inside-avoid';
+  const indexed = ordered.map((item, index) => ({ item, index }));
+  const columns = distributeRoundRobin(indexed, columnCount);
 
-        if (isYoutubeItem(item)) {
-          const props = toYoutubePlayerProps(item);
-          if (!props) return null;
-          return (
-            <div key={item.id} className={tileClass}>
-              <YouTubePlayer {...props} aspectClass={aspect} />
-            </div>
-          );
-        }
-        if (isInstagramItem(item)) {
-          return (
-            <div key={item.id} className={tileClass}>
-              <InstagramCard
-                title={item.title || item.content || ''}
-                content={item.content || ''}
-                image={item.image || ''}
-                source={(item as any).source}
-                postUrl={(item as any).postUrl}
-                type={(item as any).type}
-                aspectClass={aspect}
-              />
-            </div>
-          );
-        }
-        if (!renderOther) return null;
-        return (
-          <div key={item.id} className={`${tileClass} ${aspect} [&>*]:h-full [&>*]:min-h-0`}>
-            {renderOther(item)}
-          </div>
-        );
-      })}
+  const renderTile = ({ item, index }: (typeof indexed)[number]) => {
+    const aspect = tileAspect(item, index);
+
+    if (isYoutubeItem(item)) {
+      const props = toYoutubePlayerProps(item);
+      if (!props) return null;
+      return (
+        <div key={item.id}>
+          <YouTubePlayer {...props} aspectClass={aspect} />
+        </div>
+      );
+    }
+    if (isInstagramItem(item)) {
+      return (
+        <div key={item.id}>
+          <InstagramCard
+            title={item.title || item.content || ''}
+            content={item.content || ''}
+            image={item.image || ''}
+            source={(item as any).source}
+            postUrl={(item as any).postUrl}
+            type={(item as any).type}
+            aspectClass={aspect}
+          />
+        </div>
+      );
+    }
+    if (!renderOther) return null;
+    return (
+      <div key={item.id} className={`${aspect} [&>*]:h-full [&>*]:min-h-0`}>
+        {renderOther(item)}
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex items-start gap-2.5 sm:gap-3">
+      {columns.map((column, columnIndex) => (
+        <div key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3">
+          {column.map(renderTile)}
+        </div>
+      ))}
     </div>
   );
 }
