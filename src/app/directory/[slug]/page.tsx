@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, MapPin, Phone, Globe, Clock } from 'lucide-react';
+import { ArrowLeft, MapPin, Phone, Globe, Clock, Waves } from 'lucide-react';
 import {
   categoryGradient, directoryEntries, getDirectoryEntry, nearbyEntries,
 } from '@/lib/directory';
@@ -117,6 +117,11 @@ export default async function DirectoryEntryPage(
                   <MapPin className="h-4 w-4" /> Directions
                 </a>
               </>
+            )}
+            {entry.category === 'surf-spot' && (
+              <Link href="/guide" className="flex items-center gap-2 text-primary hover:underline">
+                <Waves className="h-4 w-4" /> Lineup etiquette — the Social Surf Guide
+              </Link>
             )}
             {entry.lowKey && (
               <p className="text-muted-foreground">

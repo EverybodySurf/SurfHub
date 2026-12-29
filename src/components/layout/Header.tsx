@@ -47,6 +47,7 @@ export function Header() {
     { href: '/#feed-section', label: 'Feeds', icon: LayoutDashboard },
     { href: '/swell-forecaster', label: 'Surf Reports', icon: BarChart3 },
     { href: '/directory', label: 'Directory', icon: List },
+    { href: '/guide', label: 'Surf Guide', icon: Waves },
     { href: '/forum', label: 'Forum', icon: Users, comingSoon: true },
     { href: '/marketplace', label: 'Marketplace', icon: ShoppingBag, comingSoon: true },
     ...(session ? [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }] : []),
