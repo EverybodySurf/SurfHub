@@ -5,24 +5,17 @@
  * - scraper.ts (YouTube Data API + Puppeteer fallback)
  * - scraper-cdp.ts (YouTube Data API — pure HTTP)
  *
- * Strategy: YouTube Data API v3 first (no browser needed), headless Playwright fallback.
+ * Strategy: YouTube Data API v3 only (no browser needed).
  */
 
-import type { Browser, Page } from 'playwright';
-import { browserService } from './browser-service';
 import type { YouTubeVideo, ScrapeResult } from './types';
 
 export async function scrapeYouTube(query: string = 'surf waves 2024', maxResults: number = 30): Promise<ScrapeResult<YouTubeVideo>> {
   const scrapedAt = new Date().toISOString();
 
-  // Try official API first (fastest, highest quality data)
-  const apiResult = await scrapeYouTubeAPI(query, maxResults, scrapedAt);
-  if (apiResult.success && apiResult.items.length > 0) {
-    return apiResult;
-  }
-
-  // Fallback: headless scraping
-  return await scrapeYouTubeHeadless(query, maxResults, scrapedAt);
+  // Official API only — headless browser scraping cannot run on Vercel
+  // serverless and was removed in the 2026-12 cleanup.
+  return scrapeYouTubeAPI(query, maxResults, scrapedAt);
 }
 
 /**
@@ -77,70 +70,5 @@ async function scrapeYouTubeAPI(query: string, maxResults: number, scrapedAt: st
   } catch (error: any) {
     console.error('YouTube API error:', error.message);
     return { success: false, method: 'youtube-api', error: error.message, scrapedAt };
-  }
-}
-
-/**
- * Headless Playwright fallback — scrapes YouTube search results
- */
-async function scrapeYouTubeHeadless(query: string, maxResults: number, scrapedAt: string): Promise<ScrapeResult<YouTubeVideo>> {
-  const browser = await browserService.getBrowser();
-
-  if (!browser) {
-    return { success: true, method: 'youtube-none', items: [], scrapedAt };
-  }
-
-  let page: Page | null = null;
-  try {
-    page = await browserService.getPage(browser);
-    await page.goto(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, {
-      waitUntil: 'networkidle',
-      timeout: 30000,
-    });
-    await page.waitForSelector('ytd-video-renderer', { timeout: 15000 });
-
-    const videos = await page.evaluate((max: number) => {
-      const elements = document.querySelectorAll('ytd-video-renderer');
-      const results: Array<{ id: string; title: string; source: string; videoUrl: string; image: string }> = [];
-
-      elements.forEach((video, index) => {
-        if (index >= max) return;
-        const titleEl = video.querySelector('#video-title');
-        const thumbnailEl = video.querySelector('img');
-        const channelEl = video.querySelector('ytd-channel-name a');
-
-        results.push({
-          id: titleEl?.getAttribute('href')?.match(/v=([^&]+)/)?.[1] || '',
-          title: titleEl?.textContent?.trim() || '',
-          source: channelEl?.textContent?.trim() || '',
-          videoUrl: `https://youtube.com${titleEl?.getAttribute('href') || ''}`,
-          image: thumbnailEl?.getAttribute('src') || '',
-        });
-      });
-
-      return results;
-    }, maxResults);
-
-    return {
-      success: true,
-      method: 'youtube-headless',
-      items: videos.map(v => ({
-        id: v.id || `yt_h_${Date.now()}`,
-        title: v.title,
-        content: v.title,
-        source: v.source,
-        timestamp: new Date().toISOString(),
-        hasValidTimestamp: false,
-        platform: 'youtube' as const,
-        image: v.image || `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
-        videoUrl: v.videoUrl,
-      })),
-      scrapedAt,
-    };
-  } catch (error: any) {
-    console.error('YouTube headless scrape failed:', error.message);
-    return { success: true, method: 'youtube-none', items: [], scrapedAt };
-  } finally {
-    if (page) await browserService.closePage(page);
   }
 }

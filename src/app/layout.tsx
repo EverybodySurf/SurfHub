@@ -21,6 +21,11 @@ const cormorant = Cormorant_Garamond({
 export const metadata: Metadata = {
   title: 'SurfHub - Your Ultimate Surfing Companion',
   description: 'Your central hub for AI-powered swell forecasts, surf spot directories, community forums, and a marketplace for all things surf.',
+  // Pink wave from the SurfHub logo (Luis, 2026-12-28)
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+  },
 };
 
 export default function RootLayout({

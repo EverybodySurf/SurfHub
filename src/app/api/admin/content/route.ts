@@ -1,22 +1,14 @@
 // /api/admin/content — Review all scraped + curated content
 import { NextResponse } from 'next/server';
-import { readFile, writeFile } from 'fs/promises';
-import { existsSync } from 'fs';
-import { join } from 'path';
+import { readJson, writeJson } from '@/lib/store';
 
-const DATA_DIR = join(process.cwd(), 'data');
-const HIDDEN_FILE = join(DATA_DIR, 'hidden-content.json');
-
-async function readJSON(path: string): Promise<any[]> {
-  try {
-    if (!existsSync(path)) return [];
-    const data = await readFile(path, 'utf-8');
-    return JSON.parse(data);
-  } catch { return []; }
+async function readJSON(name: string): Promise<any[]> {
+  const data = await readJson<any[]>(name, []);
+  return Array.isArray(data) ? data : [];
 }
 
 async function getHiddenIds(): Promise<Set<string>> {
-  const hidden = await readJSON(HIDDEN_FILE);
+  const hidden = await readJSON('hidden-content.json');
   return new Set(hidden.map((h: any) => h.id));
 }
 
@@ -39,15 +31,15 @@ export async function GET() {
   const hiddenIds = await getHiddenIds();
 
   // Gather from all sources
-  const youtube = (await readJSON(join(DATA_DIR, 'feed-cache.json'))).slice(0, 50);
-  const instagram = await readJSON(join(DATA_DIR, 'ig-feed.json'));
-  const twitter = await readJSON(join(DATA_DIR, 'x-feed.json'));
+  const youtube = (await readJSON('feed-cache.json')).slice(0, 50);
+  const instagram = await readJSON('ig-feed.json');
+  const twitter = await readJSON('x-feed.json');
 
   // Queue.json curated items
   let curated: any[] = [];
   let pendingItems: any[] = [];
   try {
-    const q = JSON.parse(await readFile(join(DATA_DIR, 'queue.json'), 'utf-8'));
+    const q = await readJson<any>('queue.json', { pending: [], approved: [], rejected: [] });
     curated = [...(q.approved || [])];
     pendingItems = [...(q.pending || [])];
   } catch {}
@@ -83,7 +75,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action, itemId, newFeed } = body;
 
-    let hidden = await readJSON(HIDDEN_FILE);
+    let hidden = await readJSON('hidden-content.json');
 
     if (action === 'hide') {
       if (!hidden.find((h: any) => h.id === itemId)) {
@@ -93,7 +85,7 @@ export async function POST(request: Request) {
       hidden = hidden.filter((h: any) => h.id !== itemId);
     } else if (action === 'approve') {
       // Approve a pending queue item
-      const q = JSON.parse(await readFile(join(DATA_DIR, 'queue.json'), 'utf-8'));
+      const q = await readJson<any>('queue.json', { pending: [], approved: [], rejected: [] });
       const idx = q.pending.findIndex((i: any) => i.id === itemId);
       if (idx >= 0) {
         const item = q.pending.splice(idx, 1)[0];
@@ -101,10 +93,10 @@ export async function POST(request: Request) {
         item.reviewedAt = new Date().toISOString();
         item.reviewedBy = 'admin';
         q.approved.push(item);
-        await writeFile(join(DATA_DIR, 'queue.json'), JSON.stringify(q, null, 2));
+        await writeJson('queue.json', q);
       }
     } else if (action === 'reject') {
-      const q = JSON.parse(await readFile(join(DATA_DIR, 'queue.json'), 'utf-8'));
+      const q = await readJson<any>('queue.json', { pending: [], approved: [], rejected: [] });
       const idx = q.pending.findIndex((i: any) => i.id === itemId);
       if (idx >= 0) {
         const item = q.pending.splice(idx, 1)[0];
@@ -112,18 +104,18 @@ export async function POST(request: Request) {
         item.reviewedAt = new Date().toISOString();
         item.reviewedBy = 'admin';
         q.rejected.push(item);
-        await writeFile(join(DATA_DIR, 'queue.json'), JSON.stringify(q, null, 2));
+        await writeJson('queue.json', q);
       }
     } else if (action === 'move-feed') {
       // Move item between feeds — we store feed overrides
-      const overrides = await readJSON(join(DATA_DIR, 'feed-overrides.json'));
+      const overrides = await readJSON('feed-overrides.json');
       const existing = overrides.findIndex((o: any) => o.id === itemId);
       if (existing >= 0) overrides[existing].feed = newFeed;
       else overrides.push({ id: itemId, feed: newFeed });
-      await writeFile(join(DATA_DIR, 'feed-overrides.json'), JSON.stringify(overrides, null, 2));
+      await writeJson('feed-overrides.json', overrides);
     }
 
-    await writeFile(HIDDEN_FILE, JSON.stringify(hidden, null, 2));
+    await writeJson('hidden-content.json', hidden);
     return NextResponse.json({ success: true });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });

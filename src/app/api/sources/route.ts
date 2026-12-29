@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-import { readFile, writeFile } from 'fs/promises';
-import { join } from 'path';
+import { readJson, writeJson } from '@/lib/store';
 
-const SOURCES_PATH = join(process.cwd(), 'data', 'sources.json');
 
 interface ContentSource {
   id: string;
@@ -18,8 +16,7 @@ interface ContentSource {
 // GET: List all sources
 export async function GET() {
   try {
-    const data = await readFile(SOURCES_PATH, 'utf-8');
-    const sources: ContentSource[] = JSON.parse(data);
+    const sources = await readJson<ContentSource[]>('sources.json', []);
     return NextResponse.json({ sources }, {
       headers: { 'Cache-Control': 'no-store' },
     });
@@ -42,16 +39,10 @@ export async function POST(request: Request) {
       addedAt: new Date().toISOString(),
     };
 
-    let sources: ContentSource[] = [];
-    try {
-      const data = await readFile(SOURCES_PATH, 'utf-8');
-      sources = JSON.parse(data);
-    } catch {
-      // File doesn't exist
-    }
+    const sources = await readJson<ContentSource[]>('sources.json', []);
 
     sources.push(newSource);
-    await writeFile(SOURCES_PATH, JSON.stringify(sources, null, 2));
+    await writeJson('sources.json', sources);
 
     return NextResponse.json({ success: true, source: newSource });
   } catch (error) {
@@ -69,10 +60,9 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     }
 
-    const data = await readFile(SOURCES_PATH, 'utf-8');
-    let sources: ContentSource[] = JSON.parse(data);
+    let sources = await readJson<ContentSource[]>('sources.json', []);
     sources = sources.filter((s) => s.id !== id);
-    await writeFile(SOURCES_PATH, JSON.stringify(sources, null, 2));
+    await writeJson('sources.json', sources);
 
     return NextResponse.json({ success: true });
   } catch (error) {

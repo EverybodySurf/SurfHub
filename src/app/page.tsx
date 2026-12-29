@@ -9,12 +9,14 @@ import SurfMapSection from '@/components/surf-map/SurfMapSection';
 import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
 import { MapPin } from 'lucide-react';
 
-import type { FeedType } from '@/data/hero-collage-data';
-import { heroCollageItemsStatic } from '@/data/hero-collage-data';
+import type { CardSize } from '@/data/hero-collage-data';
+import { heroSets, pickHeroSet } from '@/data/hero-sets';
+
+type FeedType = 'feelgood' | 'local' | 'global';
 import { shuffleArray, generateCollageLayout } from '@/lib/surf-map/image-utils';
 
 export default function HomePage() {
-  const [activeFeed, setActiveFeed] = useState<FeedType>('feelgood');
+  const [activeFeed, setActiveFeed] = useState<FeedType>('local');
   const [scrollY, setScrollY] = useState(0);
   const [layout, setLayout] = useState(generateCollageLayout());
   const [isHovered, setIsHovered] = useState<number | null>(null);
@@ -22,46 +24,23 @@ export default function HomePage() {
   const mapRef = useRef<HTMLElement>(null);
   const feedRef = useRef<HTMLElement>(null);
   
-  const [heroPoolImages, setHeroPoolImages] = useState<any[]>([]);
-  
-  useEffect(() => {
-    setLayout(generateCollageLayout());
-  }, []);
-  
-  useEffect(() => {
-    const handleScroll = () => setScrollY(window.scrollY);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  // Instant paint: pre-cached local WebP sets, rotated between visits.
+  // No external API is awaited; pool refresh happens in the background
+  // via /api/hero/fetch (admin) and is re-cached into sets.
+  const [heroSet] = useState(() => heroSets[0]);
+  const [activeHeroSet, setActiveHeroSet] = useState(heroSet);
+  useEffect(() => { setActiveHeroSet(pickHeroSet()); }, []);
 
-  // Fetch hero pool photography
-  useEffect(() => {
-    const fetchHeroPool = async () => {
-      try {
-        const res = await fetch('/api/hero/fetch');
-        const data = await res.json();
-        if (data.success && data.images && data.images.length > 0) {
-          setHeroPoolImages(shuffleArray(data.images));
-        }
-      } catch (e) {
-        console.log('Hero pool API not ready, using static fallback');
-      }
-    };
-    fetchHeroPool();
-  }, []);
-  
-  const heroCollageItems = heroPoolImages.length > 0 
-    ? heroPoolImages.slice(0, 20).map(img => ({
-        id: img.id,
-        image: img.url,
-        title: img.photographerName,
-        content: img.altDescription,
-        type: 'photo',
-        feed: 'feelgood' as FeedType,
-        size: img.orientation === 'landscape' ? 'horizontal' as CardSize : img.orientation === 'portrait' ? 'tall' as CardSize : 'square' as CardSize,
-      }))
-    : heroCollageItemsStatic;
-  
+  const heroCollageItems = activeHeroSet.map((img, i) => ({
+    id: `hero-set-${i}`,
+    image: img.file,
+    title: img.photographer,
+    content: img.alt,
+    type: 'photo' as const,
+    feed: 'feelgood' as FeedType,
+    size: 'square' as CardSize,
+  }));
+
   const titleOffset = scrollY * 0.3;
   const collageOffset = scrollY * 0.15;
   
@@ -262,14 +241,14 @@ export default function HomePage() {
               className="absolute h-5 w-18 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300"
               style={{
                 transform: `translateX(${
-                  activeFeed === 'feelgood' ? '-48px' 
-                  : activeFeed === 'local' ? '0px' 
+                  activeFeed === 'local' ? '-48px'
+                  : activeFeed === 'global' ? '0px'
                   : '48px'
                 })`,
               }}
             />
             
-            {(['feelgood', 'local', 'global'] as FeedType[]).map((feed) => (
+            {(['local', 'global', 'feelgood'] as FeedType[]).map((feed) => (
               <button
                 key={feed}
                 onClick={() => setActiveFeed(feed)}

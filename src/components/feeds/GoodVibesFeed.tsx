@@ -4,9 +4,7 @@ import Image from 'next/image';
 import { Card } from '@/components/ui/card';
 import { Play, Heart, Quote, Sparkles, Loader2 } from 'lucide-react';
 import { useFeed, type FeedItem } from '@/hooks/use-feed';
-import { YouTubePlayer } from '@/components/feeds/YouTubePlayer';
-import { InstagramCard } from '@/components/feeds/InstagramCard';
-import { extractYoutubeId, isYoutubeItem, toYoutubePlayerProps } from '@/lib/youtube-utils';
+import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 
 interface VibesItem {
   id: string;
@@ -94,7 +92,7 @@ function mapApiToVibesItem(api: FeedItem): VibesItem {
 function LoadingSkeleton() {
   return (
     <div className="w-full max-w-full mx-auto">
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
@@ -175,90 +173,26 @@ function VibesCard({ item }: { item: VibesItem }) {
 export function GoodVibesFeed() {
   const { items: apiItems, loading, error } = useFeed('feelgood');
 
-  // Graceful degradation: fallback to mock data when API fails
-  const displayItems: VibesItem[] = (apiItems.length > 0)
-    ? apiItems.map(mapApiToVibesItem)
-    : (error ? fallbackData : []);
-
   if (loading) {
     return <LoadingSkeleton />;
   }
 
-  // If zero items after load, use fallback
-  const finalItems = displayItems.length > 0 ? displayItems : fallbackData;
-
-  // Always [landscape → short] per row, not alternating.
-  // Extra shorts → packed into full rows of 4.
-  const youtubeItems = apiItems.filter(isYoutubeItem);
-  const landscapes = youtubeItems.filter(i => !i.isShort);
-  const shorts = youtubeItems.filter(i => i.isShort);
-
-  // Build ordered items: always [landscape, short] [landscape, short]...
-  // then remaining landscapes, then remaining shorts (4 per row)
-  const orderedItems = [];
-  let li = 0, si = 0;
-  while (li < landscapes.length && si < shorts.length) {
-    orderedItems.push(landscapes[li++]);
-    orderedItems.push(shorts[si++]);
-  }
-  // Remaining landscapes (no short to pair)
-  while (li < landscapes.length) orderedItems.push(landscapes[li++]);
-  // Remaining shorts — packed into rows of 4 naturally by col-span-1
-  while (si < shorts.length) orderedItems.push(shorts[si++]);
-
-  // Non-YouTube items — Instagram gets InstagramCard, others get VibesCard
-  const instagramItems = apiItems.filter(i => !i.id.startsWith('curated_') && ((i as any).instagram || i.platform === 'instagram'));
-  const otherNonYoutube = apiItems
-    .filter(i => !isYoutubeItem(i) && !((i as any).instagram || i.platform === 'instagram'))
-    .map(mapApiToVibesItem);
+  // Graceful degradation: fallback cards as square tiles when API is empty/down
+  const items: FeedItem[] = apiItems.length > 0
+    ? apiItems
+    : fallbackData.map((f) => ({
+        id: f.id, feed: 'feelgood', size: 'square', type: f.type,
+        title: f.title, content: f.content, source: f.source,
+        image: f.image, videoUrl: f.url,
+      }));
+  void error;
 
   return (
     <div className="w-full max-w-full mx-auto">
-      {/* Instagram grid — image-full cards, newest first */}
-      {instagramItems.length > 0 && (
-        <div className="grid grid-cols-4 gap-4 auto-rows-auto mb-8">
-          {instagramItems.map((item) => (
-            <InstagramCard
-              key={item.id}
-              title={item.title || item.content || ''}
-              content={item.content || ''}
-              image={item.image || ''}
-              source={(item as any).source}
-              postUrl={(item as any).postUrl}
-              type={(item as any).type}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Other curated content grid — newest first */}
-      {otherNonYoutube.length > 0 && (
-        <div className="grid grid-cols-4 gap-4 auto-rows-auto mb-8">
-          {otherNonYoutube.map((item) => (
-            <VibesCard key={item.id} item={item} />
-          ))}
-        </div>
-      )}
-
-      {/* YouTube video grid */}
-      {orderedItems.length > 0 && (
-        <div className="grid grid-cols-4 gap-4 auto-rows-auto">
-          {orderedItems.map((item) => {
-            const props = toYoutubePlayerProps(item);
-            if (!props) return null;
-            return <YouTubePlayer key={item.id} {...props} />;
-          })}
-        </div>
-      )}
-
-      {/* Fallback when neither YouTube, Instagram, nor curated items exist */}
-      {orderedItems.length === 0 && instagramItems.length === 0 && otherNonYoutube.length === 0 && (
-        <div className="grid grid-cols-4 gap-4 auto-rows-auto">
-          {finalItems.map((item) => (
-            <VibesCard key={item.id} item={item} />
-          ))}
-        </div>
-      )}
+      <MosaicFeedGrid
+        items={items}
+        renderOther={(item) => <VibesCard item={mapApiToVibesItem(item)} />}
+      />
 
       {/* Refresh hint */}
       <div className="mt-8 text-center">

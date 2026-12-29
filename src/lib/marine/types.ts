@@ -42,7 +42,7 @@ export interface MarineConditions {
     velocity: number | undefined;
     direction: number | undefined;
   };
-  dataSource: 'noaa' | 'stormglass' | 'worldweatheronline' | 'openweather' | 'openmeteo';
+  dataSource: 'openmeteo';
   timestamp: string;
 }
 

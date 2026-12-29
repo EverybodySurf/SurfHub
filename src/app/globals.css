@@ -110,3 +110,7 @@ body {
     -moz-osx-font-smoothing: grayscale;
   }
 }
+/* Dark-mode map tiles: invert OSM tiles instead of CARTO dark basemaps (now API-key gated) */
+.dark-tiles {
+  filter: invert(90%) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}

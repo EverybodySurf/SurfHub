@@ -11,7 +11,10 @@ interface YouTubePlayerProps {
   videoId: string;
   title: string;
   thumbnail: string;
+  channelTitle?: string;
   isShort?: boolean;
+  /** Masonry tile aspect (Pinterest layout); defaults by isShort. */
+  aspectClass?: string;
 }
 
 /**
@@ -37,7 +40,9 @@ export function YouTubePlayer({
   videoId,
   title,
   thumbnail,
+  channelTitle,
   isShort: propIsShort,
+  aspectClass,
 }: YouTubePlayerProps) {
   const [hoverPlaying, setHoverPlaying] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -78,21 +83,18 @@ export function YouTubePlayer({
   return (
     <>
       <div
-        className={cn('group cursor-pointer', isShort ? 'col-span-1' : 'col-span-3')}
+        className="group cursor-pointer"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onClick={handleClick}
       >
         {/* ─── Video / Thumbnail — natural ratio container ─── */}
-        {/*
-          4-column grid: landscape col-span-3 (16:9), short col-span-1 (9:16).
-          Natural ratios kept — heights are within ~5% of each other.
-          object-cover handles any minor overflow.
-        */}
+        {/* Pinterest masonry tile: aspect varies per tile, object-cover
+            handles the gentle crop. */}
         <div
           className={cn(
-            'relative w-full bg-black rounded-xl overflow-hidden',
-            isShort ? 'aspect-[9/16]' : 'aspect-video',
+            'relative w-full bg-black rounded-2xl overflow-hidden shadow-sm group-hover:shadow-lg group-hover:-translate-y-0.5',
+            aspectClass ?? (isShort ? 'aspect-[9/16]' : 'aspect-video'),
             'ring-1 ring-border/40 group-hover:ring-primary/40 transition-all duration-300'
           )}
         >
@@ -132,7 +134,7 @@ export function YouTubePlayer({
                 alt={title}
                 fill
                 className="object-cover group-hover:scale-105 transition-transform duration-500"
-                sizes="(max-width: 768px) 100vw, 33vw"
+                sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
               />
 
               {/* Gradient overlay for title readability */}
@@ -143,6 +145,11 @@ export function YouTubePlayer({
                 <p className="text-sm text-white font-medium line-clamp-2 drop-shadow-lg">
                   {title}
                 </p>
+                {channelTitle && (
+                  <p className="text-[11px] text-white/70 line-clamp-1 drop-shadow-lg">
+                    {channelTitle}
+                  </p>
+                )}
               </div>
             </>
           )}

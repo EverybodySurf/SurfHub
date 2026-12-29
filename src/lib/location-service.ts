@@ -11,7 +11,7 @@ export const LocationResultSchema = z.object({
   lat: z.number(),
   lon: z.number(),
   type: z.enum(['city', 'surf_spot', 'beach', 'location']),
-  source: z.enum(['openweather', 'surfline', 'manual']),
+  source: z.enum(['openmeteo', 'surfline', 'manual']),
   displayName: z.string(),
   description: z.string().optional(),
 });
@@ -64,11 +64,9 @@ const KNOWN_SURF_SPOTS = [
 ];
 
 export class LocationService {
-  private openWeatherApiKey: string;
+  
 
-  constructor(apiKey: string) {
-    this.openWeatherApiKey = apiKey;
-  }
+  constructor() {}
 
   /**
    * Search for locations with multiple results support
@@ -81,7 +79,7 @@ export class LocationService {
       const surfSpotResults = this.searchSurfSpots(query);
       results.push(...surfSpotResults);
 
-      // 2. Search OpenWeatherMap geocoding for cities/locations
+      // 2. Search Open-Meteo geocoding for cities/locations
       const cityResults = await this.searchCities(query);
       results.push(...cityResults);
 
@@ -124,34 +122,29 @@ export class LocationService {
   }
 
   /**
-   * Search cities using OpenWeatherMap Geocoding API
+   * Search cities using Open-Meteo Geocoding API (free, no key)
    */
   private async searchCities(query: string): Promise<LocationResult[]> {
     try {
       const response = await fetch(
-        `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=5&appid=${this.openWeatherApiKey}`
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=en&format=json`
       );
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch geocoding data');
-      }
-
+      if (!response.ok) return [];
       const geoData = await response.json();
-
-      return geoData.map((location: any) => ({
+      return (geoData.results ?? []).map((location: any) => ({
         name: location.name,
         city: location.name,
-        state: location.state,
+        state: location.admin1,
         country: location.country,
-        countryCode: location.country,
-        lat: location.lat,
-        lon: location.lon,
+        countryCode: location.country_code,
+        lat: location.latitude,
+        lon: location.longitude,
         type: 'city' as const,
-        source: 'openweather' as const,
-        displayName: location.state 
-          ? `${location.name}, ${location.state}, ${location.country}`
+        source: 'openmeteo' as const,
+        displayName: location.admin1
+          ? `${location.name}, ${location.admin1}, ${location.country}`
           : `${location.name}, ${location.country}`,
-        description: `City in ${location.country}`
+        description: `City in ${location.country}`,
       }));
     } catch (error) {
       console.error('City search error:', error);
@@ -196,20 +189,6 @@ export class LocationService {
     });
   }
 
-  /**
-   * Get weather data for a specific location
-   */
-  async getWeatherData(location: LocationResult) {
-    const response = await fetch(
-      `https://api.openweathermap.org/data/2.5/weather?lat=${location.lat}&lon=${location.lon}&appid=${this.openWeatherApiKey}&units=metric`
-    );
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch weather data for ${location.displayName}`);
-    }
-
-    return response.json();
-  }
 }
 
 // Utility function to create location display name

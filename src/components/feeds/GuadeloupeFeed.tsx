@@ -1,14 +1,10 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { Card } from '@/components/ui/card';
 import { MapPin, Users, Calendar, Waves, Play, Loader2 } from 'lucide-react';
 import { useFeed, type FeedItem } from '@/hooks/use-feed';
-import { YouTubePlayer } from '@/components/feeds/YouTubePlayer';
-import { InstagramCard } from '@/components/feeds/InstagramCard';
-import { VideoModal } from '@/components/feeds/VideoModal';
-import { isYoutubeItem, toYoutubePlayerProps, extractYoutubeId } from '@/lib/youtube-utils';
+import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 
 interface GuadeloupeItem {
   id: string;
@@ -99,7 +95,7 @@ function mapApiToGuadeloupeItem(api: FeedItem): GuadeloupeItem {
 function LoadingSkeleton() {
   return (
     <div className="w-full max-w-full mx-auto">
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="relative overflow-hidden rounded-xl min-h-[200px] bg-card/60 border border-border/40 animate-pulse col-span-1">
             <div className="absolute inset-0 bg-gradient-to-br from-gray-800/20 to-gray-900/40" />
@@ -173,65 +169,30 @@ function GuadeloupeCard({ item, onPlay }: { item: GuadeloupeItem; onPlay: (item:
 }
 
 export function GuadeloupeFeed() {
-  const [modalVideo, setModalVideo] = useState<{videoId: string; title: string; isShort?: boolean} | null>(null);
   const { items: apiItems, loading, error } = useFeed('local');
 
-  // Build display items
-  const displayItems: GuadeloupeItem[] = (apiItems.length > 0)
-    ? apiItems.map(mapApiToGuadeloupeItem)
-    : (error ? fallbackData : []);
-
   if (loading) return <LoadingSkeleton />;
-  const finalItems: GuadeloupeItem[] = displayItems.length > 0 ? displayItems : fallbackData;
 
-  // Consistent pairs: always [landscape → short].
-  // Extra shorts → packed into rows of 4 naturally by col-span-1.
-  const youtubeItems = apiItems.filter(isYoutubeItem);
-  const landscapes = youtubeItems.filter(i => !i.isShort);
-  const shorts = youtubeItems.filter(i => i.isShort);
-
-  // Build ordered items
-  const orderedItems: any[] = [];
-  let li = 0, si = 0;
-  while (li < landscapes.length && si < shorts.length) {
-    orderedItems.push(landscapes[li++]);
-    orderedItems.push(shorts[si++]);
-  }
-  // Remaining landscapes (no short to pair)
-  while (li < landscapes.length) orderedItems.push(landscapes[li++]);
-  // Remaining shorts — packed into rows of 4 naturally by col-span-1
-  while (si < shorts.length) orderedItems.push(shorts[si++]);
-
-  // Instagram items
-  const instagramItems = apiItems.filter(i => !i.id.startsWith('curated_') && (i as any).platform === 'instagram');
+  // Fallback spots/news as square tiles when the API has nothing.
+  const items: FeedItem[] = apiItems.length > 0
+    ? apiItems
+    : (error ? fallbackData.map((f) => ({
+        id: f.id, feed: 'local', size: 'square', type: f.type,
+        title: f.title, content: f.content, location: f.location,
+        image: f.image, videoUrl: f.url, videoType: f.videoType,
+      })) : []);
 
   return (
     <div className="w-full max-w-full mx-auto">
-      {/* Instagram grid */}
-      {instagramItems.length > 0 && (
-        <div className="grid grid-cols-4 gap-4 auto-rows-auto mb-8">
-          {instagramItems.map((item) => (
-            <InstagramCard
-              key={item.id}
-              title={item.title || item.content || ''}
-              content={item.content || ''}
-              image={item.image || ''}
-              source={(item as any).source}
-              postUrl={(item as any).postUrl}
-              type={(item as any).type}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* YouTube grid */}
-      <div className="grid grid-cols-4 gap-4 auto-rows-auto">
-        {orderedItems.map((item) => {
-          const props = toYoutubePlayerProps(item);
-          if (!props) return null;
-          return <YouTubePlayer key={item.id} {...props} />;
-        })}
-      </div>
+      <MosaicFeedGrid
+        items={items}
+        renderOther={(item) => (
+          <GuadeloupeCard
+            item={mapApiToGuadeloupeItem(item)}
+            onPlay={(i) => { if (i.url) window.open(i.url, '_blank', 'noopener,noreferrer'); }}
+          />
+        )}
+      />
 
       <div className="mt-8 text-center">
         <p className="text-sm text-muted-foreground mb-2">Want to add your spot, event, or story?</p>

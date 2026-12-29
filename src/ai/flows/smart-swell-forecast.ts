@@ -1,12 +1,16 @@
-// Smart Swell Forecast Router - Chooses best available forecaster with robust error handling
+/**
+ * Swell forecast — single source: Open-Meteo Marine (free, no key).
+ *
+ * 2026-12 consolidation: Stormglass / WorldWeatherOnline / OpenWeather
+ * paths and the three competing forecaster flows were removed. Numbers
+ * come from Open-Meteo Marine + Geocoding; scoring/recommendation are
+ * deterministic. The AI advice layer (Genkit/Gemini) only rewrites the
+ * recommendation when GOOGLE_GENAI_API_KEY is present, and any failure
+ * degrades gracefully to the deterministic text.
+ */
 import { z } from 'zod';
-import { ai } from '../genkit';
-import { aiServiceManager, AIServiceError } from '@/lib/ai-service-manager';
-
-// Import all forecasters
-import { swellForecastFlow, type SwellForecastInput, type SwellForecastOutput } from './swell-forecast';
-import { enhancedSwellForecastFlow, type EnhancedSwellForecastInput, type EnhancedSwellForecastOutput } from './enhanced-swell-forecast';
-import { marineEnhancedSwellForecastFlow, type MarineEnhancedInput, type MarineEnhancedOutput } from './marine-enhanced-swell-forecast';
+import { OpenMeteoMarineService } from '@/lib/marine/openmeteo-service';
+import { guadeloupeSurfSpots } from '@/data/surf-spots-guadeloupe';
 
 // Unified input schema (supports all forecasters)
 const SmartForecastInputSchema = z.object({
@@ -84,250 +88,137 @@ const SmartForecastOutputSchema = z.object({
   apiCostsUsed: z.boolean().describe('Whether paid APIs were used'),
 });
 
-export class SmartSwellForecaster {
-  
-  /**
-   * Determine the best forecaster to use based on available APIs and user preference
-   */
-  static determineBestForecaster(preference: string = 'auto'): {
-    type: 'marine' | 'enhanced' | 'basic';
-    reason: string;
-    quality: string;
-  } {
-    
-    // Check available API keys
-    const hasOpenWeather = !!process.env.NEXT_PUBLIC_OPENWEATHER_API_KEY;
-    const hasStormglass = !!process.env.STORMGLASS_API_KEY;
-    const hasWorldWeather = !!process.env.WORLD_WEATHER_API_KEY;
-    const hasMarineAPIs = hasStormglass || hasWorldWeather;
-    
-    // Handle explicit preferences
-    if (preference === 'marine' && hasOpenWeather) {
-      return {
-        type: 'marine',
-        reason: hasMarineAPIs ? 'User requested marine data with premium APIs available' : 'User requested marine data (will use OpenWeather fallback)',
-        quality: hasMarineAPIs ? 'Premium' : 'Standard'
-      };
-    }
-    
-    if (preference === 'enhanced' && hasOpenWeather) {
-      return {
-        type: 'enhanced',
-        reason: 'User requested enhanced forecasting with surf algorithms',
-        quality: 'Good'
-      };
-    }
-    
-    if (preference === 'basic' && hasOpenWeather) {
-      return {
-        type: 'basic',
-        reason: 'User requested basic weather-based forecasting',
-        quality: 'Basic'
-      };
-    }
-    
-    // Auto-selection logic
-    if (preference === 'auto' || preference === undefined) {
-      if (hasMarineAPIs || hasOpenWeather) {
-        return {
-          type: 'marine',
-          reason: hasMarineAPIs ? 'Marine APIs available - using highest quality forecasting' : 'Open-Meteo free marine data available',
-          quality: hasMarineAPIs ? 'Premium' : 'Standard'
-        };
-      }
-      
-      // Open-Meteo is always free — use marine forecasting with it
-      return {
-        type: 'marine',
-        reason: 'Using free Open-Meteo marine API (no API keys needed)',
-        quality: 'Standard'
-      };
-    }
-    
-    // Fallback
-    return {
-      type: 'basic',
-      reason: 'Limited API access - using basic forecasting',
-      quality: 'Basic'
-    };
-  }
-  
-  /**
-   * Convert between different input formats
-   */
-  static prepareInputForForecaster(
-    input: SmartForecastInput, 
-    forecasterType: 'marine' | 'enhanced' | 'basic'
-  ): any {
-    
-    switch (forecasterType) {
-      case 'marine':
-        return { location: input.location };
-        
-      case 'enhanced':
-        return {
-          location: input.location,
-          temperature: input.temperature || 20,
-          humidity: input.humidity || 70,
-          windSpeed: input.windSpeed || 5,
-          windDirection: input.windDirection || 270,
-          pressure: input.pressure || 1013,
-          visibility: input.visibility || 10000,
-          cloudiness: input.cloudiness || 50,
-          weatherDescription: input.weatherDescription || 'Clear conditions',
-        };
-        
-      case 'basic':
-        return {
-          location: input.location,
-          temperature: input.temperature || 20,
-          humidity: input.humidity || 70,
-          windSpeed: input.windSpeed || 5,
-          windDirection: input.windDirection || 270,
-          pressure: input.pressure || 1013,
-          visibility: input.visibility || 10000,
-          cloudiness: input.cloudiness || 50,
-          weatherDescription: input.weatherDescription || 'Clear conditions',
-        };
-        
-      default:
-        return input;
-    }
-  }
-}
-
-export const smartSwellForecastFlow = ai.defineFlow(
-  {
-    name: 'smartSwellForecast',
-    inputSchema: SmartForecastInputSchema,
-    outputSchema: SmartForecastOutputSchema,
-  },
-  async (input) => {
-    try {
-      // Determine best forecaster
-      const forecasterInfo = SmartSwellForecaster.determineBestForecaster(input.preferredForecastType);
-      
-      console.log(`Using ${forecasterInfo.type} forecaster: ${forecasterInfo.reason}`);
-      
-      // Prepare input for chosen forecaster
-      const forecasterInput = SmartSwellForecaster.prepareInputForForecaster(input, forecasterInfo.type);
-      
-      let result: any;
-      
-      // Call appropriate forecaster with error handling
-      try {
-        switch (forecasterInfo.type) {
-          case 'marine':
-            result = await aiServiceManager.executeWithRetry(
-              async () => await marineEnhancedSwellForecastFlow(forecasterInput),
-              undefined, // No custom fallback, will use built-in
-              `marine forecast for ${input.location}`
-            );
-            break;
-            
-          case 'enhanced':
-            result = await aiServiceManager.executeWithRetry(
-              async () => await enhancedSwellForecastFlow(forecasterInput),
-              undefined, // No custom fallback, will use built-in
-              `enhanced forecast for ${input.location}`
-            );
-            // Convert enhanced format to unified format
-            result = {
-              ...result,
-              marineData: {
-                waveHeight: result.estimatedWaveConditions.waveHeight,
-                primarySwellHeight: result.estimatedWaveConditions.waveHeight * 0.8,
-                primarySwellPeriod: result.estimatedWaveConditions.wavePeriod,
-                primarySwellDirection: result.estimatedWaveConditions.swellDirection,
-                windSpeed: 5, // Default
-                windDirection: 270, // Default
-                dataSource: 'estimated',
-              }
-            };
-            break;
-            
-          case 'basic':
-          default:
-            result = await aiServiceManager.executeWithRetry(
-              async () => await swellForecastFlow(forecasterInput),
-              undefined, // No custom fallback, will use built-in
-              `basic forecast for ${input.location}`
-            );
-            // Convert basic format to unified format
-            result = {
-              ...result,
-              surfQuality: {
-                overallScore: result.surfabilityScore,
-                rating: result.surfabilityScore >= 8 ? 'Excellent' : 
-                       result.surfabilityScore >= 6 ? 'Good' : 
-                       result.surfabilityScore >= 4 ? 'Fair' : 'Poor',
-                breakdown: {
-                  waveHeight: 0.5,
-                  wavePeriod: 0.5,
-                  wind: 0.5,
-                  swellDirection: 0.5,
-                },
-                description: result.recommendation,
-              }
-            };
-            break;
-        }
-        
-        // Add metadata
-        return {
-          ...result,
-          forecastType: forecasterInfo.type,
-          dataQuality: forecasterInfo.quality,
-          apiCostsUsed: forecasterInfo.type === 'marine' && (!!process.env.STORMGLASS_API_KEY || !!process.env.WORLD_WEATHER_API_KEY),
-        };
-        
-      } catch (error) {
-        console.error(`AI service error for ${forecasterInfo.type} forecaster:`, error);
-        
-        // Check if it's an AI service error
-        if (error instanceof AIServiceError) {
-          console.log('AI service error encountered, generating basic fallback:', error.message);
-          
-          // Generate a basic fallback forecast when AI services fail
-          const fallbackData = {
-            location: input.location,
-            conditions: `Weather-based forecast for ${input.location}. AI analysis temporarily unavailable due to high demand.`,
-            recommendation: 'Our AI forecasting service is currently experiencing high traffic. Please try again in a few minutes for enhanced analysis, or check local surf reports.',
-            windConditions: 'Check local weather conditions',
-            weatherSummary: 'Weather data processing limited',
-            surfabilityScore: 6, // Neutral score when AI unavailable
-          };
-          
-          return {
-            ...fallbackData,
-            forecastType: `${forecasterInfo.type}-fallback`,
-            dataQuality: 'Limited (AI service overloaded)',
-            apiCostsUsed: false,
-          };
-        }
-        
-        // Re-throw non-AI service errors
-        throw error;
-      }
-      
-    } catch (error) {
-      console.error('Smart forecast error:', error);
-      
-      // Ultimate fallback for any remaining errors
-      return {
-        location: input.location,
-        conditions: `Unable to generate forecast for ${input.location}. Service temporarily unavailable.`,
-        recommendation: 'Forecast unavailable - please try again in a few minutes. Our AI service may be experiencing high demand.',
-        windConditions: 'Data unavailable',
-        weatherSummary: 'Data unavailable',
-        surfabilityScore: 5,
-        forecastType: 'emergency-fallback',
-        dataQuality: 'Service Unavailable',
-        apiCostsUsed: false,
-      };
-    }
-  }
-);
 
 export type SmartForecastInput = z.infer<typeof SmartForecastInputSchema>;
 export type SmartForecastOutput = z.infer<typeof SmartForecastOutputSchema>;
+
+/** Lowercase + strip accents/punctuation so "Havre", "moule", "alize" match. */
+const normalize = (s: string) =>
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+async function geocode(location: string): Promise<{ lat: number; lon: number; name: string }> {
+  // Known Guadeloupe spots first — exact coords, no geocoder guesswork.
+  // Match full names inside the query AND partial queries inside spot
+  // names/aliases ("Havre" → Petit Havre, "Moule" → Le Moule), which
+  // previously fell through to the geocoder and errored or landed in
+  // the wrong place (Luis hit this on staging, 2026-12-28).
+  const q = normalize(location);
+  const spot = guadeloupeSurfSpots.find((sp) =>
+    [sp.name, ...(sp.aliases ?? [])].some((n) => {
+      const name = normalize(n);
+      return q.includes(name) || (q.length >= 3 && name.includes(q));
+    })
+  );
+  if (spot) return { lat: spot.location.lat, lon: spot.location.lon, name: spot.name };
+
+  // Open-Meteo geocoding; retry with progressively shorter queries
+  // ("Le Moule Guadeloupe" -> "Le Moule").
+  const words = location.split(/\s+/);
+  for (let n = words.length; n >= 1; n--) {
+    const query = words.slice(0, n).join(' ');
+    const res = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`,
+      { signal: AbortSignal.timeout(10000) }
+    );
+    const hit = res.ok ? (await res.json())?.results?.[0] : null;
+    if (hit) return { lat: hit.latitude, lon: hit.longitude, name: hit.name };
+  }
+  throw new Error(`Couldn't find “${location}”.`);
+}
+
+const compass = (deg: number) =>
+  ['N','NE','E','SE','S','SW','W','NW'][Math.round(deg / 45) % 8];
+
+/** Deterministic 1-10 surfability from swell size/period + wind-sea ratio. */
+function scoreConditions(swellHeight: number, swellPeriod: number, windWaveHeight: number) {
+  let score = 5;
+  if (swellHeight >= 0.8 && swellHeight <= 2.5) score += 2;
+  else if (swellHeight > 2.5) score += 1;
+  else if (swellHeight < 0.4) score -= 2;
+  if (swellPeriod >= 10) score += 2;
+  else if (swellPeriod >= 8) score += 1;
+  else if (swellPeriod < 6) score -= 1;
+  if (windWaveHeight > swellHeight * 0.6) score -= 2; // choppy wind-sea dominates
+  return Math.max(1, Math.min(10, Math.round(score)));
+}
+
+async function aiAdvice(prompt: string): Promise<string | null> {
+  if (!process.env.GOOGLE_GENAI_API_KEY) return null;
+  try {
+    const { ai } = await import('../genkit');
+    const { text } = await ai.generate(prompt);
+    return text?.trim() || null;
+  } catch (e) {
+    console.warn('AI advice unavailable, using deterministic text', e);
+    return null;
+  }
+}
+
+export async function smartSwellForecastFlow(
+  input: SmartForecastInput
+): Promise<SmartForecastOutput> {
+  const place = await geocode(input.location);
+  const conditions = await new OpenMeteoMarineService().getConditions(
+    place.lat, place.lon, place.name
+  );
+  const w = conditions.waves;
+  const score = scoreConditions(w.primarySwellHeight, w.primarySwellPeriod, w.windWaveHeight);
+  const rating = score >= 8 ? 'Excellent' : score >= 6 ? 'Good' : score >= 4 ? 'Fair' : 'Poor';
+
+  const summary =
+    `${place.name}: ${w.significantHeight.toFixed(1)}m waves, ` +
+    `${w.primarySwellHeight.toFixed(1)}m ${compass(w.primarySwellDirection)} swell ` +
+    `at ${w.primarySwellPeriod.toFixed(0)}s, sea ${conditions.weather.temperature.toFixed(0)}°C.`;
+  const deterministic =
+    score >= 6
+      ? 'Worth paddling out — organized swell with manageable wind-sea.'
+      : score >= 4
+        ? 'Surfable, but keep expectations modest; check the tide window.'
+        : 'Weak or messy today — better for a swim, a paddle, or tomorrow.';
+
+  const advice = await aiAdvice(
+    `You are a friendly local surf guide. In 2 sentences, advise a surfer on: ${summary} Surfability ${score}/10 (${rating}).`
+  );
+
+  return {
+    location: place.name,
+    conditions: summary,
+    recommendation: advice ?? deterministic,
+    windConditions: `Wind-sea ${w.windWaveHeight.toFixed(1)}m from ${compass(w.windWaveDirection)}.`,
+    weatherSummary: conditions.weather.description,
+    surfabilityScore: score,
+    surfQuality: {
+      overallScore: score,
+      rating,
+      breakdown: {
+        waveHeight: w.significantHeight,
+        wavePeriod: w.primarySwellPeriod,
+        wind: w.windWaveHeight,
+        swellDirection: w.primarySwellDirection,
+      },
+      description: deterministic,
+    },
+    marineData: {
+      waveHeight: w.significantHeight,
+      primarySwellHeight: w.primarySwellHeight,
+      primarySwellPeriod: w.primarySwellPeriod,
+      primarySwellDirection: w.primarySwellDirection,
+      secondarySwellHeight: w.secondarySwellHeight,
+      secondarySwellPeriod: w.secondarySwellPeriod,
+      secondarySwellDirection: w.secondarySwellDirection,
+      windWaveHeight: w.windWaveHeight,
+      windWavePeriod: w.windWavePeriod,
+      windWaveDirection: w.windWaveDirection,
+      seaTemperature: conditions.weather.temperature,
+      currentHeight: conditions.tides?.currentHeight,
+      nextHighTide: conditions.tides?.nextHigh?.time,
+      nextLowTide: conditions.tides?.nextLow?.time,
+      oceanCurrentVelocity: conditions.oceanCurrent?.velocity,
+      oceanCurrentDirection: conditions.oceanCurrent?.direction,
+      dataSource: 'openmeteo',
+    },
+    forecastType: advice ? 'openmeteo+ai-advice' : 'openmeteo',
+    dataQuality: 'Open-Meteo Marine (free, no key)',
+    apiCostsUsed: false,
+  };
+}

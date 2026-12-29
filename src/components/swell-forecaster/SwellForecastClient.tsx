@@ -63,6 +63,7 @@ export default function SwellForecastClient({
   const [forecast, setForecast] = useState<ForecastData | null>(sharedForecast || null);
   const [isLoading, setIsLoading] = useState(false);
   const [searchDateTime, setSearchDateTime] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   // Update local state when shared state changes
   useEffect(() => {
@@ -75,13 +76,16 @@ export default function SwellForecastClient({
     if (!location.trim()) return;
     
     setIsLoading(true);
+    setSearchError(null);
     try {
       const result = await fetchSwellForecastAction({ 
         location, 
         preferredForecastType: 'auto' 
       });
       if (result.error) {
-        console.error('Error generating forecast:', result.error);
+        // Surface it — previously this only hit the console and the
+        // search looked like it silently failed (Luis, 2026-12-28).
+        setSearchError(result.error);
       } else if (result.data) {
         // Capture the current date and time when search is successful
         const now = new Date();
@@ -100,7 +104,7 @@ export default function SwellForecastClient({
         onForecastChange?.(result.data, location);
       }
     } catch (error) {
-      console.error('Error generating forecast:', error);
+      setSearchError('Something went wrong fetching the forecast. Try again in a moment.');
     } finally {
       setIsLoading(false);
     }
@@ -150,6 +154,11 @@ export default function SwellForecastClient({
                       {isLoading ? 'Searching...' : 'Search'}
                     </Button>
                   </form>
+                  {searchError && (
+                    <p role="alert" className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
+                      {searchError} Try a spot name like “Le Moule” or “Petit Havre”.
+                    </p>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -213,6 +222,11 @@ export default function SwellForecastClient({
                 {isLoading ? 'Searching...' : 'Search'}
               </Button>
             </form>
+            {searchError && (
+              <p role="alert" className="mt-3 text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
+                {searchError} Try a spot name like “Le Moule” or “Petit Havre”.
+              </p>
+            )}
           </CardContent>
         </Card>
       )}

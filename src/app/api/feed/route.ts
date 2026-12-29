@@ -1,34 +1,19 @@
 import { NextResponse } from 'next/server';
-import { scrapeYouTube, scrapeInstagram } from '@/lib/scrapers';
-import { readFile } from 'fs/promises';
-import { existsSync } from 'fs';
-import { join } from 'path';
+import { scrapeYouTube } from '@/lib/scrapers';
+import { readJson } from '@/lib/store';
 import type { PendingItem } from '@/lib/curate/criteria';
 
-const CURATE_PATH = join(process.cwd(), 'data', 'queue.json');
 
 /** Read items from VPS-scraped data files (no browser needed) */
 async function readVpsScrapeFile(filename: string): Promise<any[]> {
-  try {
-    const path = join(process.cwd(), 'data', filename);
-    if (!existsSync(path)) return [];
-    const data = await readFile(path, 'utf-8');
-    const items = JSON.parse(data);
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return [];
-  }
+  const items = await readJson<any[]>(filename, []);
+  return Array.isArray(items) ? items : [];
 }
 
 /** Read approved curation items from queue.json */
 async function getApprovedItems(): Promise<PendingItem[]> {
-  try {
-    const data = await readFile(CURATE_PATH, 'utf-8');
-    const queue = JSON.parse(data);
-    return queue.approved || [];
-  } catch {
-    return [];
-  }
+  const queue = await readJson<{ approved?: PendingItem[] }>('queue.json', {});
+  return queue.approved || [];
 }
 
 /** Map a curated PendingItem to a feed item shape */
@@ -224,7 +209,7 @@ export async function GET(request: Request) {
               content: v.title?.slice(0, 100) || '',
               source: v.source || '',
               videoUrl: v.videoUrl || '',
-              image: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
+              image: `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
               thumbnailFallback: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
               timestamp: v.timestamp,
               hasValidTimestamp: v.hasValidTimestamp,
@@ -284,48 +269,8 @@ export async function GET(request: Request) {
       console.log(`📸 VPS data: ${instagramItems.length} Instagram posts for ${feed}`);
     }
     
-    // Fall back to browser scraping
-    if (instagramItems.length === 0) {
-      const instagramQueries: Record<string, string> = {
-        feelgood: 'soulsurfing',
-        global: 'surfing',
-        local: 'surfingguadeloupe',
-      };
-      const queriesToRun = feed === 'all'
-        ? Object.values(instagramQueries)
-        : [instagramQueries[feed]].filter(Boolean);
-      for (const hashtag of queriesToRun) {
-        try {
-          const result = await scrapeInstagram(hashtag);
-          if (result.success && result.items.length > 0) {
-            console.log(`📸 Browser Instagram "${hashtag}" → ${result.items.length} posts`);
-            instagramItems.push(...result.items.map((p: any) => ({
-              id: `ig_${p.id}`,
-              feed: feed !== 'all' ? feed : 'global',
-              size: 'tall',
-              type: p.type || 'photo',
-              title: p.caption?.slice(0, 80) || 'Instagram Post',
-              content: p.caption || '',
-              source: p.source || '@instagram',
-              image: p.image || '',
-              timestamp: p.timestamp,
-              hasValidTimestamp: p.hasValidTimestamp,
-              platform: 'instagram',
-              instagram: true,
-            })));
-          }
-        } catch (e) {
-          console.log(`📸 Instagram query "${hashtag}" failed:`, e);
-        }
-      }
-      // Deduplicate by image URL
-      const seenImgs = new Set<string>();
-      instagramItems = instagramItems.filter((item: any) => {
-        if (seenImgs.has(item.image)) return false;
-        seenImgs.add(item.image);
-        return true;
-      });
-    }
+    // No in-request browser scraping: IG content comes from curated
+    // embeds + ingested data files only (see docs/ig-feed-system.md).
   }
   
   // Twitter/X — from VPS scraped data (no browser needed)
@@ -382,7 +327,7 @@ export async function GET(request: Request) {
     if (img.includes('youtube.com/watch') || img.includes('youtu.be/') || img.includes('youtube.com/embed')) {
       const vid = img.match(/(?:v=|\/)([a-zA-Z0-9_-]{11})(?:[?&]|$)/)?.[1];
       if (vid) {
-        item.image = `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`;
+        item.image = `https://i.ytimg.com/vi/${vid}/sddefault.jpg`;
       } else {
         item.image = ''; // clear bad URL, component will handle
       }
