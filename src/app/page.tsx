@@ -11,6 +11,8 @@ import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
 import { MapPin, X, Loader2 } from 'lucide-react';
 import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
+import { HomeDirectorySection } from '@/components/directory/HomeDirectorySection';
+import { HomeGuideTeaser } from '@/components/guide/HomeGuideTeaser';
 import type { FeedItem } from '@/hooks/use-feed';
 
 import type { CardSize } from '@/data/hero-collage-data';
@@ -40,6 +42,7 @@ export default function HomePage() {
   const [isHovered, setIsHovered] = useState<number | null>(null);
   
   const mapRef = useRef<HTMLElement>(null);
+  const directoryRef = useRef<HTMLElement>(null);
   const feedRef = useRef<HTMLElement>(null);
   
   // Instant paint: pre-cached local WebP sets, rotated between visits.
@@ -257,15 +260,15 @@ export default function HomePage() {
           </div>
         </div>
         
-        {/* Scroll-down arrow to feeds */}
+        {/* Scroll-down arrow to directory */}
         <button 
           onClick={() => {
-            feedRef.current?.scrollIntoView({ behavior: 'smooth' });
+            directoryRef.current?.scrollIntoView({ behavior: 'smooth' });
           }}
           className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 group flex flex-col items-center gap-2 text-white/30 hover:text-white/60 transition-colors"
         >
           <span className="text-[10px] tracking-wider text-white/50 font-medium drop-shadow-lg">
-            Discover content
+            Places that pull you in
           </span>
           <svg
             className="h-6 w-6 text-white/30 group-hover:text-white/60 animate-bounce transition-colors"
@@ -284,6 +287,21 @@ export default function HomePage() {
         <div className="h-full w-full pt-0">
           <SurfMapSection />
         </div>
+      </section>
+      
+      {/* ═══════════════════════════════════════════════════════════════
+          DIRECTORY — after the map, before the feed (Luis, 2026-12-29):
+          hero images → map → directory → socials/feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section ref={directoryRef} id="directory-section" className="bg-background px-4 py-14 snap-start md:px-8 lg:px-12">
+        <HomeDirectorySection />
+      </section>
+      
+      {/* ═══════════════════════════════════════════════════════════════
+          SURF GUIDE TEASER — after directory, before feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="guide-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
+        <HomeGuideTeaser />
       </section>
       
       {/* ═══════════════════════════════════════════════════════════════
