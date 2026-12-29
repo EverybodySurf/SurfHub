@@ -7,7 +7,8 @@
  * choice persists in localStorage and wins thereafter.
  *
  * UI chrome strings live here. Content itself (videos, articles,
- * forum posts, place names/stories) stays in its original language.
+ * forum posts, place names) stays in its original language; guide
+ * body and directory stories are localized in directory.ts/SurfGuide.
  */
 import {
   createContext, useCallback, useContext, useEffect, useRef, useState,
@@ -48,6 +49,7 @@ const en = {
   'nav.login': 'Login / Sign Up',
   'nav.signOut': 'Sign Out',
   'nav.menu': 'Menu',
+  'nav.closeMenu': 'Close menu',
   'nav.hideHeader': 'Hide header',
   'nav.showHeader': 'Show header',
   'nav.language': 'Language',
@@ -144,12 +146,12 @@ const en = {
   'fact.Hours': 'Hours',
 
   // Guide teaser
-  'guide.teaserEyebrow': 'The Social Surf Guide · EN / FR',
+  'guide.teaserEyebrow': 'The Social Surf Guide',
   'guide.teaserTitle': 'Surf like a guest. Leave like family.',
   'guide.teaserText':
     'The unwritten rules, written with love — lineup etiquette, local priority, stewardship, safety, and a short documented history of surfing in Guadeloupe.',
   'guide.read': 'Read the guide',
-  'guide.openAria': 'Open the Social Surf Guide, English and French',
+  'guide.openAria': 'Open the Social Surf Guide',
   'guide.shortVersion': 'The short version: ',
   'guide.short':
     'Closest to the peak has priority · No drop-ins, no snaking · Paddle wide · Watch a set first · Say bonjour · Leave it cleaner · Know your limits',
@@ -249,6 +251,7 @@ const fr: Record<I18nKey, string> = {
   'nav.login': 'Connexion / Inscription',
   'nav.signOut': 'Se déconnecter',
   'nav.menu': 'Menu',
+  'nav.closeMenu': 'Fermer le menu',
   'nav.hideHeader': "Masquer l'en-tête",
   'nav.showHeader': "Afficher l'en-tête",
   'nav.language': 'Langue',
@@ -341,12 +344,12 @@ const fr: Record<I18nKey, string> = {
   'fact.From the spot': 'Depuis le spot',
   'fact.Hours': 'Horaires',
 
-  'guide.teaserEyebrow': 'Le Guide Social du Surf · FR / EN',
+  'guide.teaserEyebrow': 'Le Guide Social du Surf',
   'guide.teaserTitle': 'Surfe comme un invité. Pars comme la famille.',
   'guide.teaserText':
     "Les règles non écrites, écrites avec amour — étiquette du line-up, priorité locale, soin du lieu, sécurité, et une courte histoire documentée du surf en Guadeloupe.",
   'guide.read': 'Lire le guide',
-  'guide.openAria': 'Ouvrir le Guide Social du Surf, français et anglais',
+  'guide.openAria': 'Ouvrir le Guide Social du Surf',
   'guide.shortVersion': 'La version courte : ',
   'guide.short':
     "Priorité au plus proche du pic · Pas de drop-in, pas de snake · Rame au large · Observe une série d'abord · Dis bonjour · Laisse plus propre · Connais tes limites",
@@ -442,6 +445,7 @@ const es: Record<I18nKey, string> = {
   "nav.login": "Iniciar sesión / Registrarse",
   "nav.signOut": "Cerrar sesión",
   "nav.menu": "Menú",
+  "nav.closeMenu": "Cerrar el menú",
   "nav.hideHeader": "Ocultar encabezado",
   "nav.showHeader": "Mostrar encabezado",
   "nav.language": "Idioma",
@@ -620,6 +624,7 @@ const pt: Record<I18nKey, string> = {
   "nav.login": "Entrar / Registar-se",
   "nav.signOut": "Sair",
   "nav.menu": "Menu",
+  "nav.closeMenu": "Fechar o menu",
   "nav.hideHeader": "Ocultar cabeçalho",
   "nav.showHeader": "Mostrar cabeçalho",
   "nav.language": "Idioma",
@@ -798,6 +803,7 @@ const de: Record<I18nKey, string> = {
   "nav.login": "Login / Registrieren",
   "nav.signOut": "Abmelden",
   "nav.menu": "Menü",
+  "nav.closeMenu": "Menü schließen",
   "nav.hideHeader": "Header ausblenden",
   "nav.showHeader": "Header einblenden",
   "nav.language": "Sprache",
@@ -976,6 +982,7 @@ const it: Record<I18nKey, string> = {
   "nav.login": "Accedi / Registrati",
   "nav.signOut": "Esci",
   "nav.menu": "Menu",
+  "nav.closeMenu": "Chiudi il menu",
   "nav.hideHeader": "Nascondi intestazione",
   "nav.showHeader": "Mostra intestazione",
   "nav.language": "Lingua",
@@ -1154,6 +1161,7 @@ const nl: Record<I18nKey, string> = {
   "nav.login": "Inloggen / Registreren",
   "nav.signOut": "Uitloggen",
   "nav.menu": "Menu",
+  "nav.closeMenu": "Menu sluiten",
   "nav.hideHeader": "Header verbergen",
   "nav.showHeader": "Header tonen",
   "nav.language": "Taal",

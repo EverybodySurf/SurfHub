@@ -7,6 +7,7 @@ import {
   categoryGradient, directoryEntries, getDirectoryEntry, nearbyEntries,
 } from '@/lib/directory';
 import { DirectoryCard } from '@/components/directory/DirectoryCard';
+import { LocalizedStory, LocalizedDetail, LocalizedImageNote, LocalizedFactValue } from '@/components/directory/Localized';
 import { T, type I18nKey } from '@/lib/i18n';
 
 export function generateStaticParams() {
@@ -88,7 +89,7 @@ export default async function DirectoryEntryPage(
                     key={f.label}
                     className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm"
                   >
-                    <T k={`fact.${f.label}` as I18nKey} />: {f.value}
+                    <T k={`fact.${f.label}` as I18nKey} />: <LocalizedFactValue fact={f} />
                   </li>
                 ))}
               </ul>
@@ -102,16 +103,12 @@ export default async function DirectoryEntryPage(
       <div className="mt-8 grid gap-8 md:grid-cols-[1fr_300px]">
         <section>
           <h2 className="text-xl font-bold"><T k="dir.story" /></h2>
-          <p className="mt-2 text-lg leading-relaxed text-muted-foreground">{entry.story}</p>
-          {entry.detail && entry.detail !== entry.story && (
-            <p className="mt-4 leading-relaxed">{entry.detail}</p>
-          )}
+          <LocalizedStory entry={entry} className="mt-2 text-lg leading-relaxed text-muted-foreground" />
+          <LocalizedDetail entry={entry} />
           <p className="mt-4 text-xs uppercase tracking-wider text-muted-foreground">
             <T k="dir.storyCredit" />
           </p>
-          {entry.imageNote && (
-            <p className="mt-1 text-xs text-muted-foreground">{entry.imageNote}</p>
-          )}
+          <LocalizedImageNote entry={entry} />
           {!entry.image && (
             <p className="mt-1 text-xs text-muted-foreground">
               <T k="dir.placeholderNote" />
@@ -125,7 +122,7 @@ export default async function DirectoryEntryPage(
             {entry.facts.map((f) => (
               <div key={f.label} className="flex justify-between gap-3">
                 <dt className="text-muted-foreground"><T k={`fact.${f.label}` as I18nKey} /></dt>
-                <dd className="text-right font-medium">{f.value}</dd>
+                <dd className="text-right font-medium"><LocalizedFactValue fact={f} /></dd>
               </div>
             ))}
           </dl>

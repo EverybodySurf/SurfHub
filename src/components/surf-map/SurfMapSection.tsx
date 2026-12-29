@@ -38,6 +38,18 @@ export default function SurfMapSection() {
 
   useEffect(() => { setMounted(true); }, []);
 
+  // Escape closes filter sheet / detail panel
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      setSelectedSpot(null);
+      setSelectedAmenity(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
   const spots = guadeloupeSurfSpots;
   const amenities = guadeloupeAmenities;
 
@@ -116,7 +128,7 @@ export default function SurfMapSection() {
       <main className="flex-1 flex overflow-hidden">
         <div className="flex-1 relative">
           {/* FAB — anchored to map container bottom-right, like zoom buttons */}
-          <div className="absolute bottom-24 sm:bottom-16 right-4 z-[1050] flex flex-row items-center gap-3">
+          <div className={`absolute bottom-24 sm:bottom-16 right-4 ${menuOpen ? 'z-[1150]' : 'z-[1050]'} flex flex-row items-center gap-3`}>
             {hasActiveFilters && (
               <button onClick={clearAllFilters}
                 className="bg-gradient-to-br from-pink-500 to-purple-600 text-white text-xs font-medium px-3 py-1.5 rounded-full shadow-lg hover:from-pink-600 hover:to-purple-700 transition-all active:scale-95"
@@ -124,7 +136,7 @@ export default function SurfMapSection() {
                 Clear filters
               </button>
             )}
-            <button onClick={() => setMenuOpen(!menuOpen)}
+            <button onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label={menuOpen ? 'Close map filters' : 'Open map filters'}
               className="h-14 w-14 rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 text-white shadow-xl flex items-center justify-center active:scale-95 transition-all shrink-0"
             >
               {menuOpen ? <X className="h-6 w-6" /> : <SlidersHorizontal className="h-6 w-6" />}
@@ -154,7 +166,7 @@ export default function SurfMapSection() {
         {/* Detail panel */}
         <aside className={cn(
           'fixed right-0 top-16 bottom-0 z-[1060] w-full sm:w-96 bg-card/95 backdrop-blur-lg border-l border-border shadow-2xl overflow-y-auto transition-transform duration-300',
-          selectedSpot || selectedAmenity ? 'translate-x-0' : 'translate-x-full',
+          selectedSpot || selectedAmenity ? 'translate-x-0' : 'translate-x-full pointer-events-none',
         )}>
           {selectedSpot && (
             <SpotDetailCard spot={selectedSpot} amenities={amenities} onAmenitySelect={handleAmenitySelect} onClose={clearSelection} />
@@ -206,14 +218,27 @@ function FilterSheet({
         className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-5 pb-8 max-h-[70vh] overflow-y-auto"
         style={{
           overscrollBehavior: 'contain',
-          transition: 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)',
+          // No transition while dragging — it fought every touchmove
+          // and made the drag stutter (Luis, 2026-12-29).
+          transition: sheetOffset > 0 ? 'none' : 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)',
+          willChange: 'transform',
           ...(sheetOffset > 0 ? { transform: `translateY(${sheetOffset}px)` } : {}),
         }}
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => { sheetStartY.current = e.touches[0].clientY; }}
         onTouchMove={(e) => {
           const dy = e.touches[0].clientY - sheetStartY.current;
-          if (dy > 0) { e.preventDefault(); setSheetOffset(dy); }
+          if (dy > 0) {
+            e.preventDefault();
+            // rAF-throttle: one state update per frame, no stutter.
+            const el = e.currentTarget;
+            if (!(el as any)._dragRaf) {
+              (el as any)._dragRaf = requestAnimationFrame(() => {
+                (el as any)._dragRaf = 0;
+                setSheetOffset(Math.max(0, dy));
+              });
+            }
+          }
         }}
         onTouchEnd={() => {
           if (sheetOffset > 80) { navigator.vibrate?.(10); onClose(); }
@@ -221,10 +246,19 @@ function FilterSheet({
         }}
       >
         <div className="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-4" />
-        <h3 className="text-lg font-bold mb-3 flex items-center gap-2">
-          <SlidersHorizontal className="h-5 w-5 text-cyan-400" />
-          Map Filters
-        </h3>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-lg font-bold flex items-center gap-2">
+            <SlidersHorizontal className="h-5 w-5 text-cyan-400" />
+            Map Filters
+          </h3>
+          <button
+            onClick={onClose}
+            aria-label="Close map filters"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

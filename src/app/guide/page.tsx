@@ -4,7 +4,7 @@ import { SurfGuide } from '@/components/guide/SurfGuide';
 export const metadata: Metadata = {
   title: 'Social Surf Guide — Lineup Etiquette & Stewardship | SurfHub',
   description:
-    'The unwritten rules, written with love: lineup etiquette, local priority, spot stewardship, safety, and a short documented history of surfing in Guadeloupe. EN/FR.',
+    'The unwritten rules, written with love: lineup etiquette, local priority, spot stewardship, safety, and a short documented history of surfing in Guadeloupe. ',
 };
 
 export default function GuidePage() {
