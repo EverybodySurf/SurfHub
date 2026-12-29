@@ -8,8 +8,10 @@ import { Waves, List, MapPin, BarChart3, Users, ShoppingBag, Menu, LayoutDashboa
 import { Button } from '@/components/ui/button';
 import { ThemeToggleButton } from '@/components/theme/theme-toggle-button';
 import type { Session } from '@supabase/supabase-js';
+import { LanguageToggle, useLanguage } from '@/lib/i18n';
 
 export function Header() {
+  const { t } = useLanguage();
   const [session, setSession] = useState<Session | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -40,11 +42,12 @@ export function Header() {
     };
   }, []);
 
-  // Collapsed toggle: on iOS keep it at a fixed point below the Safari
-  // URL bar (60px clears the expanded iPad toolbar) so it never gets
+  // Collapsed toggle: on iOS keep it just under the Safari URL bar
+  // (46px clears the expanded iPad toolbar with no wasted gap; Luis
+  // 2026-12-29 asked to move it up from 60px) so it never gets
   // covered and never jumps between scroll directions. If the visual
   // viewport reports an even larger chrome offset, follow that instead.
-  const collapsedTop = Math.max(chromeOffset, isIOS ? 60 : 0);
+  const collapsedTop = Math.max(chromeOffset, isIOS ? 46 : 0);
   const supabase = createClient();
   const pathname = usePathname();
   const router = useRouter();
@@ -73,16 +76,16 @@ export function Header() {
   const textColor = isScrolled || !isFullscreenPage ? 'text-neutral-600 dark:text-neutral-200' : 'text-white';
 
   const navItems = [
-    { href: '/', label: 'Home', icon: Waves },
-    { href: '/surf-map', label: 'Surf/Amenities Map', icon: MapPin },
-    { href: '/#feed-section', label: 'Feeds', icon: LayoutDashboard },
-    { href: '/swell-forecaster', label: 'Surf Reports', icon: BarChart3 },
-    { href: '/directory', label: 'Directory', icon: List },
-    { href: '/guide', label: 'Surf Guide', icon: Waves },
-    { href: '/forum', label: 'Forum', icon: Users },
-    { href: '/marketplace', label: 'Marketplace', icon: ShoppingBag, comingSoon: true },
-    ...(session ? [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }] : []),
-    ...(session ? [{ href: "/admin", label: "Admin", icon: SlidersHorizontal, admin: true }] : []),
+    { href: '/', label: t('nav.home'), icon: Waves },
+    { href: '/surf-map', label: t('nav.map'), icon: MapPin },
+    { href: '/#feed-section', label: t('nav.feeds'), icon: LayoutDashboard },
+    { href: '/swell-forecaster', label: t('nav.reports'), icon: BarChart3 },
+    { href: '/directory', label: t('nav.directory'), icon: List },
+    { href: '/guide', label: t('nav.guide'), icon: Waves },
+    { href: '/forum', label: t('nav.forum'), icon: Users },
+    { href: '/marketplace', label: t('nav.marketplace'), icon: ShoppingBag, comingSoon: true },
+    ...(session ? [{ href: "/dashboard", label: t('nav.dashboard'), icon: LayoutDashboard }] : []),
+    ...(session ? [{ href: "/admin", label: t('nav.admin'), icon: SlidersHorizontal, admin: true }] : []),
   ];
 
   const handleSignOut = async () => {
@@ -127,12 +130,13 @@ export function Header() {
 
           {/* Right section — just hamburger menu */}
           <div className="flex items-center">
+            <LanguageToggle className={textColor} />
 
             {/* Hamburger menu — works on all screen sizes */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
               className="relative z-20 p-2.5 rounded-lg hover:bg-white/10 transition-colors"
-              aria-label="Menu"
+              aria-label={t('nav.menu')}
             >
               <Menu className={`size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-180 scale-0 opacity-0' : ''}`} />
               <X className={`absolute inset-0 m-auto size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-180 scale-0 opacity-0'}`} />
@@ -142,7 +146,7 @@ export function Header() {
             <button
               onClick={() => { setHeaderHidden(true); setMenuOpen(false); }}
               className="p-2 rounded-lg hover:bg-white/10 transition-colors opacity-40 hover:opacity-100"
-              aria-label="Hide header"
+              aria-label={t('nav.hideHeader')}
             >
               <svg className={`h-4 w-4 ${textColor}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="18 15 12 9 6 15" />
@@ -173,7 +177,7 @@ export function Header() {
                     <span className="flex-1">{item.label}</span>
                     {isComingSoon && (
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-500 border border-amber-500/30 rounded-full px-2 py-0.5">
-                        Soon
+                        {t('nav.soon')}
                       </span>
                     )}
                   </Link>
@@ -193,7 +197,7 @@ export function Header() {
                   onClick={() => setMenuOpen(false)}
                 >
                   <CircleUserRound className="h-5 w-5 text-cyan-400" />
-                  Login / Sign Up
+                  {t('nav.login')}
                 </Link>
               ) : (
                 <button
@@ -201,7 +205,7 @@ export function Header() {
                   className="flex items-center justify-center gap-2 text-sm font-medium py-2 rounded-xl hover:bg-muted transition-colors w-full"
                 >
                   <LogOut className="h-5 w-5 text-cyan-400" />
-                  Sign Out
+                  {t('nav.signOut')}
                 </button>
               )}
             </div>
@@ -226,7 +230,7 @@ export function Header() {
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none -translate-y-16 opacity-0'
         }`}
-        aria-label="Show header"
+        aria-label={t('nav.showHeader')}
         aria-hidden={!headerHidden}
         tabIndex={headerHidden ? 0 : -1}
       >

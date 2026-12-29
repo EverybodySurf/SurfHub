@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Mic, Waves } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
 
 interface Report {
   name: string;
@@ -26,6 +27,7 @@ const fmt = (v: number | null, digits = 1) =>
   v == null ? '—' : v.toFixed(digits);
 
 export function HomeSurfReports() {
+  const { t } = useLanguage();
   const ref = useRef<HTMLDivElement>(null);
   const [reports, setReports] = useState<Report[] | null>(null);
   const [error, setError] = useState(false);
@@ -53,22 +55,22 @@ export function HomeSurfReports() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
-            Surf Reports · Live conditions
+            {t('reports.eyebrow')}
           </p>
           <h2 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
-            How is it right now?
+            {t('reports.title')}
           </h2>
           <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Mic className="h-4 w-4" /> Tip: say or type
-            <span className="font-semibold text-foreground">“surf report Le Moule”</span>
-            in search below.
+            <Mic className="h-4 w-4" /> {t('reports.tipBefore')}
+            <span className="font-semibold text-foreground">{t('reports.tipExample')}</span>
+            {t('reports.tipAfter')}
           </p>
         </div>
         <Link
           href="/swell-forecaster"
           className="inline-flex items-center gap-1.5 rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow transition hover:bg-teal-500"
         >
-          Full forecast <ArrowRight className="h-4 w-4" />
+          {t('reports.fullForecast')} <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
 
@@ -80,7 +82,7 @@ export function HomeSurfReports() {
             className="group rounded-3xl bg-gradient-to-br from-teal-600 to-cyan-700 p-4 text-white shadow-lg ring-1 ring-black/5 transition hover:shadow-xl sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-bold leading-tight">{r?.name ?? 'Loading…'}</span>
+              <span className="font-bold leading-tight">{r?.name ?? t('reports.loading')}</span>
               <Waves className="h-5 w-5 shrink-0 text-teal-200 transition group-hover:scale-110" />
             </div>
             <p className="text-[11px] uppercase tracking-wider text-teal-100/80">
@@ -91,20 +93,20 @@ export function HomeSurfReports() {
               <span className="text-base font-semibold"> m</span>
             </p>
             <p className="mt-1 text-sm font-semibold text-teal-100">
-              {error ? 'Conditions unavailable' : r?.rating ?? 'Checking the ocean…'}
+              {error ? t('reports.unavailable') : r?.rating ?? t('reports.checking')}
             </p>
             {r && (
               <p className="mt-2 text-xs text-teal-50/85">
-                Swell {fmt(r.swellHeightM)} m @ {fmt(r.swellPeriodS, 0)}s
-                {r.swellDirection ? ` from ${r.swellDirection}` : ''}
-                {r.waterTempC != null ? ` · Water ${fmt(r.waterTempC, 0)}°C` : ''}
+                {t('reports.swell', { h: fmt(r.swellHeightM), p: fmt(r.swellPeriodS, 0) })}
+                {r.swellDirection ? t('reports.from', { dir: r.swellDirection }) : ''}
+                {r.waterTempC != null ? t('reports.water', { t: fmt(r.waterTempC, 0) }) : ''}
               </p>
             )}
           </Link>
         ))}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        Open-Meteo marine snapshot — tap a spot for the full forecast. Always check the lineup before paddling out.
+        {t('reports.note')}
       </p>
     </div>
   );

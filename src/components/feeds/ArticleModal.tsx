@@ -3,6 +3,7 @@
 import { useEffect, useCallback } from 'react';
 import { X, ExternalLink } from 'lucide-react';
 import type { FeedItem } from '@/hooks/use-feed';
+import { useLanguage } from '@/lib/i18n';
 
 /**
  * Near-fullscreen article modal (Luis, 2026-12-28): clicking a
@@ -12,6 +13,7 @@ import type { FeedItem } from '@/hooks/use-feed';
  * body: only data the feed actually carries.
  */
 export function ArticleModal({ item, onClose }: { item: FeedItem; onClose: () => void }) {
+  const { lang, t } = useLanguage();
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -35,7 +37,7 @@ export function ArticleModal({ item, onClose }: { item: FeedItem; onClose: () =>
     undefined;
   const source = item.source || item.channelTitle || (item as any).author;
   const date = item.timestamp
-    ? new Date(item.timestamp).toLocaleDateString(undefined, {
+    ? new Date(item.timestamp).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -58,7 +60,7 @@ export function ArticleModal({ item, onClose }: { item: FeedItem; onClose: () =>
         <button
           onClick={onClose}
           className="absolute right-3 top-3 z-10 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
-          aria-label="Close article"
+          aria-label={t('article.close')}
         >
           <X className="h-6 w-6" />
         </button>
@@ -96,7 +98,7 @@ export function ArticleModal({ item, onClose }: { item: FeedItem; onClose: () =>
                 rel="noopener noreferrer"
                 className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
-                Read the original
+                {t('article.readOriginal')}
                 <ExternalLink className="h-4 w-4" />
               </a>
             )}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/lib/i18n';
 
 /**
  * Voice search mic for the homepage search bar (Luis, 2026-12-28).
@@ -57,6 +58,7 @@ export function VoiceSearchButton({
   onListeningChange,
   onError,
 }: VoiceSearchButtonProps) {
+  const { lang, t } = useLanguage();
   const [supported, setSupported] = useState<boolean | null>(null);
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -84,7 +86,7 @@ export function VoiceSearchButton({
 
     const recognition = new Ctor();
     recognitionRef.current = recognition;
-    recognition.lang = navigator.language || 'en-US';
+    recognition.lang = lang === 'fr' ? 'fr-FR' : 'en-US';
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
@@ -130,8 +132,8 @@ export function VoiceSearchButton({
       <button
         type="button"
         disabled
-        title="Voice search isn't supported in this browser — try Chrome or Safari, or type instead"
-        aria-label="Voice search isn't supported in this browser"
+        title={t('voice.unsupported')}
+        aria-label={t('voice.unsupported')}
         className="p-1.5 rounded-full text-muted-foreground/40 cursor-not-allowed"
       >
         <Mic className="h-[18px] w-[18px]" />
@@ -144,7 +146,7 @@ export function VoiceSearchButton({
       type="button"
       onClick={toggleListening}
       title={listening ? 'Listening… tap to stop' : 'Voice search — try "surf report Le Moule"'}
-      aria-label={listening ? 'Stop voice search' : 'Start voice search'}
+      aria-label={listening ? t('voice.stop') : t('voice.start')}
       aria-pressed={listening}
       className={cn(
         'relative p-1.5 rounded-full transition-colors',

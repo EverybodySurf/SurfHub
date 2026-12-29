@@ -7,6 +7,7 @@ import {
   categoryGradient, directoryEntries, getDirectoryEntry, nearbyEntries,
 } from '@/lib/directory';
 import { DirectoryCard } from '@/components/directory/DirectoryCard';
+import { T, type I18nKey } from '@/lib/i18n';
 
 export function generateStaticParams() {
   return directoryEntries.map((e) => ({ slug: e.slug }));
@@ -61,18 +62,18 @@ export default async function DirectoryEntryPage(
           href="/directory"
           className="absolute left-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-black/40 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/60 sm:left-6"
         >
-          <ArrowLeft className="h-4 w-4" /> Directory
+          <ArrowLeft className="h-4 w-4" /> <T k="dir.back" />
         </Link>
         {!entry.image && (
           <p className="absolute right-4 top-4 z-10 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm sm:right-6">
-            Photo coming soon
+            <T k="dir.photoSoon" />
           </p>
         )}
 
         <div className="absolute inset-x-0 bottom-0 z-10">
           <div className="mx-auto max-w-6xl px-4 pb-8 text-white sm:px-6 sm:pb-10">
             <p className="text-xs font-semibold uppercase tracking-widest text-white/85">
-              {entry.categoryLabel}
+              <T k={`cat.${entry.category}` as I18nKey} />
             </p>
             <h1 className="mt-2 max-w-3xl text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">
               {entry.name}
@@ -87,7 +88,7 @@ export default async function DirectoryEntryPage(
                     key={f.label}
                     className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm"
                   >
-                    {f.label}: {f.value}
+                    <T k={`fact.${f.label}` as I18nKey} />: {f.value}
                   </li>
                 ))}
               </ul>
@@ -100,30 +101,30 @@ export default async function DirectoryEntryPage(
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
       <div className="mt-8 grid gap-8 md:grid-cols-[1fr_300px]">
         <section>
-          <h2 className="text-xl font-bold">The story</h2>
+          <h2 className="text-xl font-bold"><T k="dir.story" /></h2>
           <p className="mt-2 text-lg leading-relaxed text-muted-foreground">{entry.story}</p>
           {entry.detail && entry.detail !== entry.story && (
             <p className="mt-4 leading-relaxed">{entry.detail}</p>
           )}
           <p className="mt-4 text-xs uppercase tracking-wider text-muted-foreground">
-            Story: SurfHub editorial, from local directory data
+            <T k="dir.storyCredit" />
           </p>
           {entry.imageNote && (
             <p className="mt-1 text-xs text-muted-foreground">{entry.imageNote}</p>
           )}
           {!entry.image && (
             <p className="mt-1 text-xs text-muted-foreground">
-              We would rather show a placeholder than someone else&apos;s picture.
+              <T k="dir.placeholderNote" />
             </p>
           )}
         </section>
 
         <aside className="h-fit rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="font-bold">Good to know</h2>
+          <h2 className="font-bold"><T k="dir.goodToKnow" /></h2>
           <dl className="mt-3 space-y-2 text-sm">
             {entry.facts.map((f) => (
               <div key={f.label} className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">{f.label}</dt>
+                <dt className="text-muted-foreground"><T k={`fact.${f.label}` as I18nKey} /></dt>
                 <dd className="text-right font-medium">{f.value}</dd>
               </div>
             ))}
@@ -136,7 +137,7 @@ export default async function DirectoryEntryPage(
             )}
             {entry.website && (
               <a href={entry.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline">
-                <Globe className="h-4 w-4" /> Website
+                <Globe className="h-4 w-4" /> <T k="dir.website" />
               </a>
             )}
             {entry.hours && (
@@ -147,25 +148,25 @@ export default async function DirectoryEntryPage(
             {entry.lat != null && entry.lon != null && (
               <>
                 <Link href="/surf-map" className="flex items-center gap-2 text-primary hover:underline">
-                  <MapPin className="h-4 w-4" /> See it on the SurfHub map
+                  <MapPin className="h-4 w-4" /> <T k="dir.seeOnMap" />
                 </Link>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${entry.lat},${entry.lon}`}
                   target="_blank" rel="noopener noreferrer"
                   className="flex items-center gap-2 text-primary hover:underline"
                 >
-                  <MapPin className="h-4 w-4" /> Directions
+                  <MapPin className="h-4 w-4" /> <T k="dir.directions" />
                 </a>
               </>
             )}
             {entry.category === 'surf-spot' && (
               <Link href="/guide" className="flex items-center gap-2 text-primary hover:underline">
-                <Waves className="h-4 w-4" /> Lineup etiquette — the Social Surf Guide
+                <Waves className="h-4 w-4" /> <T k="dir.etiquette" />
               </Link>
             )}
             {entry.lowKey && (
               <p className="text-muted-foreground">
-                Low-key spot — no pin here on purpose. Ask locally, tread lightly.
+                <T k="dir.lowKey" />
               </p>
             )}
           </div>
@@ -174,7 +175,7 @@ export default async function DirectoryEntryPage(
 
       {nearby.length > 0 && (
         <section className="mt-12">
-          <h2 className="text-2xl font-bold">Nearby in the directory</h2>
+          <h2 className="text-2xl font-bold"><T k="dir.nearby" /></h2>
           <div className="mt-4 columns-2 gap-3 sm:gap-4 lg:columns-4">
             {nearby.map((e) => <DirectoryCard key={e.slug} entry={e} />)}
           </div>

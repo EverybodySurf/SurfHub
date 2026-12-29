@@ -16,6 +16,7 @@ import { HomeGuideTeaser } from '@/components/guide/HomeGuideTeaser';
 import { HomeSurfReports } from '@/components/home/HomeSurfReports';
 import { HomeForumTeaser } from '@/components/home/HomeForumTeaser';
 import type { FeedItem } from '@/hooks/use-feed';
+import { useLanguage } from '@/lib/i18n';
 
 import type { CardSize } from '@/data/hero-collage-data';
 import { heroSets, pickHeroSet } from '@/data/hero-sets';
@@ -31,12 +32,13 @@ type FeedType = 'feelgood' | 'local' | 'global';
 function parseSurfReportIntent(query: string): string | null {
   const match = query
     .trim()
-    .match(/^surf\s+reports?\b[\s:,\-]*(?:for\s+|at\s+|in\s+)?(.*)$/i);
+    .match(/^(?:surf\s+reports?|rapport(?:\s+de)?\s+surf|m[ée]t[ée]o\s+surf)\b[\s:,\-]*(?:for\s+|at\s+|in\s+|pour\s+|à\s+)?(.*)$/i);
   return match ? match[1].trim() : null;
 }
 import { shuffleArray, generateCollageLayout } from '@/lib/surf-map/image-utils';
 
 export default function HomePage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [activeFeed, setActiveFeed] = useState<FeedType>('local');
   const [scrollY, setScrollY] = useState(0);
@@ -217,7 +219,7 @@ export default function HomePage() {
               className="text-base md:text-lg lg:text-xl text-white/90 max-w-md mx-auto mb-6 text-center px-8 md:px-12 font-medium drop-shadow-lg"
               style={{ transform: `translateY(${titleOffset * 0.7}px)` }}
             >
-              Surfing is one of the magical treasures this world has to offer. Dive in and be a part of it.
+              {t('home.tagline')}
             </p>
           </div>
           
@@ -229,7 +231,7 @@ export default function HomePage() {
             className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 group flex flex-col items-center gap-3 text-white/40 hover:text-white/70 transition-colors"
           >
             <span className="text-xs tracking-wider text-white/80 font-medium drop-shadow-lg transition-colors">
-              Scroll down to explore the Guadeloupe surf scene
+              {t('home.scrollCue')}
             </span>
             <svg
               className="h-8 w-8 text-white/40 group-hover:text-white/70 animate-bounce transition-colors"
@@ -259,7 +261,7 @@ export default function HomePage() {
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/30 backdrop-blur-sm border border-white/10">
             <MapPin className="h-3 w-3 text-cyan-400" />
-            <span className="text-[10px] uppercase tracking-widest text-white/70 font-medium">Explore Guadeloupe</span>
+            <span className="text-[10px] uppercase tracking-widest text-white/70 font-medium">{t('home.exploreMap')}</span>
           </div>
         </div>
         
@@ -271,12 +273,12 @@ export default function HomePage() {
             header (1200) and modals. */}
         <button
           onClick={() => directoryRef.current?.scrollIntoView({ behavior: 'smooth' })}
-          aria-label="Scroll down to Places that pull you in"
+          aria-label={t('home.placesPullAria')}
           style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.5rem)' }}
           className="absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/30 py-2 pl-4 pr-3 text-white shadow-md backdrop-blur-[2px] transition-colors hover:bg-black/50"
         >
           <span className="text-[11px] font-medium tracking-wider [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-            Places that pull you in
+            {t('home.placesPull')}
           </span>
           <ChevronDown className="h-5 w-5 animate-bounce drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" />
         </button>
@@ -346,8 +348,8 @@ export default function HomePage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={voiceListening ? 'Listening…' : 'Search videos, or "surf report Le Moule"...'}
-              aria-label="Search surf videos, or surf report plus a spot"
+              placeholder={voiceListening ? t('search.listening') : t('search.placeholder')}
+              aria-label={t('search.aria')}
               className="w-full h-12 pl-11 pr-24 rounded-2xl bg-muted/60 border-0 outline-none text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset"
             />
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -358,7 +360,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={clearSearch}
-                  aria-label="Clear search"
+                  aria-label={t('search.clear')}
                   className="p-1.5 rounded-full text-muted-foreground/70 hover:text-foreground transition-colors"
                 >
                   <X className="h-4 w-4" />
@@ -376,9 +378,9 @@ export default function HomePage() {
             <p className="text-xs text-red-500/90 px-1" role="alert">{voiceError}</p>
           ) : parseSurfReportIntent(searchInput) !== null ? (
             <p className="text-xs text-muted-foreground px-1">
-              Press Enter for the surf report
-              {parseSurfReportIntent(searchInput) ? <> for <span className="text-foreground font-medium">{parseSurfReportIntent(searchInput)}</span></> : null}
-              .
+              {parseSurfReportIntent(searchInput)
+                ? t('search.pressEnterReportFor', { spot: parseSurfReportIntent(searchInput) ?? '' })
+                : t('search.pressEnterReport')}
             </p>
           ) : null}
 
@@ -407,9 +409,9 @@ export default function HomePage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {feed === 'feelgood' && 'Feel Good'}
-                {feed === 'local' && 'Local'}
-                {feed === 'global' && 'Global'}
+                {feed === 'feelgood' && t('feed.feelGood')}
+                {feed === 'local' && t('feed.local')}
+                {feed === 'global' && t('feed.global')}
               </button>
             ))}
           </div>
@@ -427,27 +429,27 @@ export default function HomePage() {
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-sm text-muted-foreground">
                   {searchLoading
-                    ? <>Searching for <span className="text-foreground font-medium">“{activeQuery}”</span>…</>
-                    : <>{searchItems.length} result{searchItems.length === 1 ? '' : 's'} for <span className="text-foreground font-medium">“{activeQuery}”</span></>}
+                    ? t('search.searchingFor', { q: activeQuery })
+                    : t('search.resultsFor', { count: searchItems.length, q: activeQuery })}
                 </h2>
                 <button
                   onClick={clearSearch}
                   className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
                 >
-                  <X className="h-3.5 w-3.5" /> Clear search
+                  <X className="h-3.5 w-3.5" /> {t('search.clear')}
                 </button>
               </div>
               {searchLoading ? (
                 <div className="flex items-center justify-center gap-2 py-20 text-muted-foreground text-sm">
-                  <Loader2 className="h-5 w-5 animate-spin" /> Searching surf videos…
+                  <Loader2 className="h-5 w-5 animate-spin" /> {t('search.searchingVideos')}
                 </div>
               ) : searchError ? (
                 <p className="text-center py-20 text-sm text-muted-foreground">
-                  Search hit a snag ({searchError}). Try again in a moment.
+                  {t('search.error', { error: searchError })}
                 </p>
               ) : searchItems.length === 0 ? (
                 <p className="text-center py-20 text-sm text-muted-foreground">
-                  No surf videos found for “{activeQuery}”. Try another search.
+                  {t('search.noResults', { q: activeQuery })}
                 </p>
               ) : (
                 <MosaicFeedGrid items={searchItems} groupByDate={false} />
@@ -464,7 +466,7 @@ export default function HomePage() {
         
         <div className="mt-10 text-center">
           <p className="text-xs text-muted-foreground opacity-40">
-            Curated daily • More coming soon
+            {t('feed.curated')}
           </p>
         </div>
       </section>

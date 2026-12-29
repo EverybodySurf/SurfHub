@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Waves, Coffee, UtensilsCrossed, ShoppingBag, LifeBuoy, BedDouble, ShoppingCart, Fuel, SquareParking, MapPin } from 'lucide-react';
 import { categoryGradient, type DirectoryCategory, type DirectoryEntry } from '@/lib/directory';
+import { T, type I18nKey } from '@/lib/i18n';
 
 const icons: Record<DirectoryCategory, typeof Waves> = {
   'surf-spot': Waves, cafe: Coffee, restaurant: UtensilsCrossed,
@@ -36,11 +37,11 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-3 pt-10 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">{entry.categoryLabel}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85"><T k={`cat.${entry.category}` as I18nKey} /></p>
           <h3 className="text-base font-bold leading-tight sm:text-lg">{entry.name}</h3>
           <p className="mt-0.5 flex items-center gap-1 text-xs text-white/85">
             <MapPin className="h-3 w-3" /> {entry.area}
-            {entry.distanceFromSpot ? ` · ${entry.distanceFromSpot} from ${entry.nearSpotName}` : ''}
+            {entry.distanceFromSpot ? <> · {entry.distanceFromSpot} <T k="dir.fromSpot" vars={{ spot: entry.nearSpotName ?? '' }} /></> : ''}
           </p>
         </div>
       </div>

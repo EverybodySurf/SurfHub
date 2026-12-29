@@ -6,6 +6,7 @@ import { isYoutubeItem, toYoutubePlayerProps } from '@/lib/youtube-utils';
 import { YouTubePlayer } from '@/components/feeds/YouTubePlayer';
 import { InstagramCard } from '@/components/feeds/InstagramCard';
 import { ArticleModal } from '@/components/feeds/ArticleModal';
+import { translate, useLanguage, type Lang } from '@/lib/i18n';
 
 /**
  * Pinterest-style masonry feed (Luis, 2026-12-28): manual flex columns
@@ -125,13 +126,13 @@ function dayKey(date: Date): string {
   return dayKeyFormat.format(date); // YYYY-MM-DD in Guadeloupe time
 }
 
-function groupLabel(key: string, sample: Date, now: Date): string {
-  if (key === dayKey(now)) return 'Today';
-  if (key === dayKey(new Date(now.getTime() - 86_400_000))) return 'Yesterday';
+function groupLabel(key: string, sample: Date, now: Date, lang: Lang = 'en'): string {
+  if (key === dayKey(now)) return translate(lang, 'feed.today');
+  if (key === dayKey(new Date(now.getTime() - 86_400_000))) return translate(lang, 'feed.yesterday');
   const sameYear =
     new Intl.DateTimeFormat('en-US', { timeZone: FEED_TIME_ZONE, year: 'numeric' }).format(sample) ===
     new Intl.DateTimeFormat('en-US', { timeZone: FEED_TIME_ZONE, year: 'numeric' }).format(now);
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
     timeZone: FEED_TIME_ZONE,
     weekday: 'long',
     month: 'short',
@@ -154,7 +155,7 @@ export interface FeedDateGroup {
  * day. Items with missing/invalid timestamps collect in a final
  * "Earlier" group, keeping their incoming order.
  */
-export function groupFeedItemsByDate(items: FeedItem[], now = new Date()): FeedDateGroup[] {
+export function groupFeedItemsByDate(items: FeedItem[], now = new Date(), lang: Lang = 'en'): FeedDateGroup[] {
   const dated: { item: FeedItem; date: Date }[] = [];
   const undated: FeedItem[] = [];
   for (const item of items) {
@@ -174,21 +175,21 @@ export function groupFeedItemsByDate(items: FeedItem[], now = new Date()): FeedD
     } else {
       groups.push({
         key,
-        label: groupLabel(key, date, now),
+        label: groupLabel(key, date, now, lang),
         items: [item],
         newestDate: date,
         oldestDate: date,
       });
     }
   }
-  if (undated.length) groups.push({ key: 'earlier', label: 'Earlier', items: undated });
+  if (undated.length) groups.push({ key: 'earlier', label: translate(lang, 'feed.earlier'), items: undated });
   return groups;
 }
 
 
 /** Short date parts in Guadeloupe time, for range labels. */
-function shortDateParts(date: Date): { month: string; day: string; year: string } {
-  const parts = new Intl.DateTimeFormat('en-US', {
+function shortDateParts(date: Date, lang: Lang = 'en'): { month: string; day: string; year: string } {
+  const parts = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
     timeZone: FEED_TIME_ZONE,
     month: 'short',
     day: 'numeric',
@@ -199,17 +200,19 @@ function shortDateParts(date: Date): { month: string; day: string; year: string 
 }
 
 /** "Dec 24 – 26", "Nov 30 – Dec 2", "Dec 26 – Today", "Yesterday – Today". */
-function rangeLabel(oldest: Date, newest: Date, now: Date): string {
+function rangeLabel(oldest: Date, newest: Date, now: Date, lang: Lang = 'en'): string {
   const todayKey = dayKey(now);
   const yesterdayKey = dayKey(new Date(now.getTime() - 86_400_000));
+  const today = translate(lang, 'feed.today');
+  const yesterday = translate(lang, 'feed.yesterday');
   const newestName =
-    dayKey(newest) === todayKey ? 'Today' : dayKey(newest) === yesterdayKey ? 'Yesterday' : null;
+    dayKey(newest) === todayKey ? today : dayKey(newest) === yesterdayKey ? yesterday : null;
   const oldestName =
-    dayKey(oldest) === yesterdayKey && newestName === 'Today' ? 'Yesterday' : null;
+    dayKey(oldest) === yesterdayKey && newestName === today ? yesterday : null;
   if (oldestName && newestName) return `${oldestName} – ${newestName}`;
 
-  const from = shortDateParts(oldest);
-  const to = shortDateParts(newest);
+  const from = shortDateParts(oldest, lang);
+  const to = shortDateParts(newest, lang);
   if (newestName) return `${from.month} ${from.day} – ${newestName}`;
   if (from.year !== to.year)
     return `${from.month} ${from.day}, ${from.year} – ${to.month} ${to.day}, ${to.year}`;
@@ -217,14 +220,14 @@ function rangeLabel(oldest: Date, newest: Date, now: Date): string {
   return `${from.month} ${from.day} – ${to.month} ${to.day}`;
 }
 
-function combineGroups(groups: FeedDateGroup[], now: Date): FeedDateGroup {
+function combineGroups(groups: FeedDateGroup[], now: Date, lang: Lang = 'en'): FeedDateGroup {
   if (groups.length === 1) return groups[0];
   const newestDate = groups[0].newestDate;
   const oldestDate = groups[groups.length - 1].oldestDate;
   return {
     key: groups.map((group) => group.key).join('+'),
     label:
-      newestDate && oldestDate ? rangeLabel(oldestDate, newestDate, now) : groups[0].label,
+      newestDate && oldestDate ? rangeLabel(oldestDate, newestDate, now, lang) : groups[0].label,
     items: groups.flatMap((group) => group.items),
     newestDate,
     oldestDate,
@@ -250,6 +253,7 @@ export function mergeSparseDateGroups(
   groups: FeedDateGroup[],
   minItems: number,
   now = new Date(),
+  lang: Lang = 'en',
 ): FeedDateGroup[] {
   const dated = groups.filter((group) => group.key !== 'earlier');
   const earlier = groups.filter((group) => group.key === 'earlier');
@@ -261,16 +265,16 @@ export function mergeSparseDateGroups(
     buffer.push(group);
     bufferCount += group.items.length;
     if (bufferCount >= minItems) {
-      merged.push(combineGroups(buffer, now));
+      merged.push(combineGroups(buffer, now, lang));
       buffer = [];
       bufferCount = 0;
     }
   }
   if (buffer.length) {
     if (merged.length) {
-      merged[merged.length - 1] = combineGroups([merged[merged.length - 1], ...buffer], now);
+      merged[merged.length - 1] = combineGroups([merged[merged.length - 1], ...buffer], now, lang);
     } else {
-      merged.push(combineGroups(buffer, now));
+      merged.push(combineGroups(buffer, now, lang));
     }
   }
   return [...merged, ...earlier];
@@ -313,6 +317,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
   // (Luis, 2026-12-28 — "Sunrise Glass" tile did nothing). Videos and
   // Instagram keep their own modals.
   const [article, setArticle] = useState<FeedItem | null>(null);
+  const { lang, t } = useLanguage();
   const columnCount = useColumnCount();
   if (items.length === 0) return null;
 
@@ -322,7 +327,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
   // vertical → mini sequence and fills the full width. Ungrouped
   // (search) is one section with no header.
   const groups: FeedDateGroup[] = groupByDate
-    ? mergeSparseDateGroups(groupFeedItemsByDate(items), columnCount)
+    ? mergeSparseDateGroups(groupFeedItemsByDate(items, new Date(), lang), columnCount, new Date(), lang)
     : [{ key: 'all', label: '', items }];
   // A lone undated group (fallback content) gets no "Earlier" header.
   const showHeaders = groupByDate && !(groups.length === 1 && groups[0].key === 'earlier');
@@ -365,7 +370,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
         }}
         role="button"
         tabIndex={0}
-        aria-label={item.title || 'Open article'}
+        aria-label={item.title || t('feed.openArticle')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -409,7 +414,7 @@ export function MosaicFeedGrid({ items, renderOther, groupByDate = true }: Mosai
                   <h3 className="flex items-baseline gap-2 rounded-full bg-background/85 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-foreground shadow-sm ring-1 ring-border/60 backdrop-blur">
                     {group.label}
                     <span className="font-normal normal-case tracking-normal text-muted-foreground">
-                      {group.items.length} {group.items.length === 1 ? 'post' : 'posts'}
+                      {group.items.length} {group.items.length === 1 ? t('feed.post') : t('feed.posts')}
                     </span>
                   </h3>
                   <div className="h-px flex-1 bg-border/70" />

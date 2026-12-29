@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { MessageSquare, Pin, Send, Trash2, Waves } from 'lucide-react';
 import { FORUM_TOPICS, type ForumThread, type ForumTopicId } from '@/lib/forum-topics';
 import { cn } from '@/lib/utils';
+import { useLanguage, type I18nKey, type Lang } from '@/lib/i18n';
 
 /**
  * Forum MVP (Luis, 2026-12-28): speak your truth. Seeded topics,
@@ -16,9 +17,9 @@ import { cn } from '@/lib/utils';
 const inputClass =
   'w-full rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm outline-none transition-all placeholder:text-muted-foreground/60 focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset';
 
-function timeAgo(iso: string): string {
+function timeAgo(iso: string, lang: Lang = 'en'): string {
   const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
+  if (seconds < 60) return lang === 'fr' ? "à l'instant" : 'just now';
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
@@ -29,6 +30,7 @@ function timeAgo(iso: string): string {
 }
 
 export function ForumClient() {
+  const { lang, t: tr } = useLanguage();
   const [threads, setThreads] = useState<ForumThread[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -59,11 +61,11 @@ export function ForumClient() {
       setAdminEnabled(!!data.adminEnabled);
       setLoadError(null);
     } catch {
-      setLoadError('The forum could not load just now. Refresh in a moment.');
+      setLoadError(tr('forum.loadError'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     setName(localStorage.getItem('surfhub-forum-name') || '');
@@ -150,15 +152,13 @@ export function ForumClient() {
     <div className="mx-auto max-w-4xl px-4 pb-20 pt-24 sm:px-6">
       <header className="text-center">
         <Waves className="mx-auto h-10 w-10 text-teal-400" aria-hidden />
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight">The Forum</h1>
+        <h1 className="mt-3 text-4xl font-extrabold tracking-tight">{tr('forum.pageTitle')}</h1>
         <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-          Speak your truth. Board rentals, conditions, spot stories, gear,
-          meetups — no account, just your name and your voice. Respect the
-          lineup, here like out there. New here? Read the{' '}
+          {tr('forum.headerIntro')}{' '}
           <Link href="/guide" className="font-medium text-primary hover:underline">
-            Social Surf Guide
+            {tr('forum.guideLink')}
           </Link>{' '}
-          first.
+          {tr('forum.first')}
         </p>
       </header>
 
@@ -173,7 +173,7 @@ export function ForumClient() {
               : 'bg-muted/70 text-muted-foreground hover:text-foreground'
           )}
         >
-          All topics
+          {tr('forum.allTopics')}
         </button>
         {FORUM_TOPICS.map((topic) => (
           <button
@@ -187,7 +187,7 @@ export function ForumClient() {
                 : 'bg-muted/70 text-muted-foreground hover:text-foreground'
             )}
           >
-            {topic.label}
+            {tr(`topic.${topic.id}` as I18nKey)}
           </button>
         ))}
       </div>
@@ -202,45 +202,45 @@ export function ForumClient() {
         onSubmit={submitThread}
         className="mt-8 space-y-3 rounded-2xl border bg-card p-5 shadow-sm"
       >
-        <h2 className="font-bold">Start a thread</h2>
+        <h2 className="font-bold">{tr('forum.startThread')}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <input
             value={name}
             onChange={(e) => rememberName(e.target.value)}
-            placeholder="Your name"
+            placeholder={tr('forum.yourName')}
             maxLength={40}
             required
-            aria-label="Your name"
+            aria-label={tr('forum.yourName')}
             className={inputClass}
           />
           <select
             value={formTopic}
             onChange={(e) => setFormTopic(e.target.value as ForumTopicId)}
-            aria-label="Topic"
+            aria-label={tr('forum.topic')}
             className={inputClass}
           >
             {FORUM_TOPICS.map((topic) => (
-              <option key={topic.id} value={topic.id}>{topic.label}</option>
+              <option key={topic.id} value={topic.id}>{tr(`topic.${topic.id}` as I18nKey)}</option>
             ))}
           </select>
         </div>
         <input
           value={formTitle}
           onChange={(e) => setFormTitle(e.target.value)}
-          placeholder="Thread title — e.g. 7'0 funboard for rent near Le Moule, €12/day"
+          placeholder={tr('forum.threadTitlePlaceholder')}
           maxLength={120}
           required
-          aria-label="Thread title"
+          aria-label={tr('forum.threadTitle')}
           className={inputClass}
         />
         <textarea
           value={formBody}
           onChange={(e) => setFormBody(e.target.value)}
-          placeholder="Say it like you'd say it on the beach…"
+          placeholder={tr('forum.messagePlaceholder')}
           maxLength={2000}
           required
           rows={3}
-          aria-label="Message"
+          aria-label={tr('forum.message')}
           className={inputClass}
         />
         {/* Honeypot — humans never see or fill this */}
@@ -259,19 +259,19 @@ export function ForumClient() {
           disabled={posting}
           className="inline-flex items-center gap-2 rounded-full bg-teal-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-600 disabled:opacity-60"
         >
-          <Send className="h-4 w-4" /> {posting ? 'Posting…' : 'Post thread'}
+          <Send className="h-4 w-4" /> {posting ? tr('forum.posting') : tr('forum.postThread')}
         </button>
       </form>
 
       {/* Threads */}
       <section className="mt-8 space-y-3">
         {loading ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Loading the conversation…</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">{tr('forum.loadingConversation')}</p>
         ) : loadError ? (
           <p className="py-10 text-center text-sm text-red-500" role="alert">{loadError}</p>
         ) : visibleThreads.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            Nothing here yet — be the first voice in this topic.
+            {tr('forum.empty')}
           </p>
         ) : (
           visibleThreads.map((thread) => {
@@ -287,7 +287,7 @@ export function ForumClient() {
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="font-semibold leading-snug">
                       {thread.pinned && (
-                        <Pin className="mr-1.5 inline h-3.5 w-3.5 text-teal-500" aria-label="Pinned" />
+                        <Pin className="mr-1.5 inline h-3.5 w-3.5 text-teal-500" aria-label={tr('forum.pinned')} />
                       )}
                       {thread.title}
                     </h3>
@@ -296,7 +296,7 @@ export function ForumClient() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {topic?.label} · {thread.name} · {timeAgo(thread.createdAt)}
+                    {topic ? tr(`topic.${topic.id}` as I18nKey) : ''} · {thread.name} · {timeAgo(thread.createdAt, lang)}
                   </p>
                   {!open && (
                     <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{thread.body}</p>
@@ -343,7 +343,7 @@ export function ForumClient() {
                             <p className="text-xs font-semibold">
                               {reply.name}{' '}
                               <span className="font-normal text-muted-foreground">
-                                · {timeAgo(reply.createdAt)}
+                                · {timeAgo(reply.createdAt, lang)}
                               </span>
                             </p>
                             <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{reply.body}</p>
@@ -364,11 +364,11 @@ export function ForumClient() {
                       <textarea
                         value={replyBody}
                         onChange={(e) => setReplyBody(e.target.value)}
-                        placeholder={name ? `Reply as ${name}…` : 'Add your name above, then reply…'}
+                        placeholder={name ? tr('forum.replyAs', { name }) : tr('forum.replyNeedName')}
                         maxLength={1000}
                         required
                         rows={2}
-                        aria-label="Reply"
+                        aria-label={tr('forum.replyAria')}
                         className={inputClass}
                       />
                       {replyError && <p className="text-sm text-red-500" role="alert">{replyError}</p>}
@@ -376,7 +376,7 @@ export function ForumClient() {
                         type="submit"
                         className="inline-flex items-center gap-2 rounded-full bg-teal-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-600"
                       >
-                        <Send className="h-3.5 w-3.5" /> Reply
+                        <Send className="h-3.5 w-3.5" /> {tr('forum.replyAria')}
                       </button>
                     </form>
                   </div>
@@ -388,7 +388,7 @@ export function ForumClient() {
       </section>
 
       <footer className="mt-10 text-center text-xs text-muted-foreground">
-        <p>Free voice, real names, respect for spots and people. Spam gets removed.</p>
+        <p>{tr('forum.footer')}</p>
         {adminEnabled && !adminKey && (
           <button onClick={enableAdmin} className="mt-2 underline-offset-2 hover:underline">
             Admin

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -39,6 +40,7 @@ export default function UnifiedMap({
   spots, amenities, selectedSpot, selectedAmenity,
   onSpotSelect, onAmenitySelect, visibleSpotIds, visibleAmenityIds, centerOn,
 }: UnifiedMapProps) {
+  const { t } = useLanguage();
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const spotMarkersRef = useRef<L.Marker[]>([]);
@@ -263,9 +265,7 @@ export default function UnifiedMap({
       {showGestureHint && (
         <div className="pointer-events-none absolute inset-0 z-[1100] flex items-center justify-center" aria-hidden="true">
           <div className="gesture-hint rounded-full border border-white/25 bg-black/45 px-5 py-2.5 text-sm font-medium text-white shadow-lg backdrop-blur-[2px] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-            {typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('fr')
-              ? 'Utilisez deux doigts pour déplacer la carte'
-              : 'Use two fingers to move the map'}
+            {t('map.gestureHint')}
           </div>
         </div>
       )}

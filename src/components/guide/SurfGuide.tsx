@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useLanguage, type Lang } from '@/lib/i18n';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Waves, HeartHandshake, Leaf, ShieldAlert, BookOpen, MessagesSquare } from 'lucide-react';
 
-type Lang = 'en' | 'fr';
 
 const content = {
   en: {
@@ -134,7 +133,7 @@ const sources = [
 ];
 
 export function SurfGuide() {
-  const [lang, setLang] = useState<Lang>('en');
+  const { lang, setLang } = useLanguage();
   const t = content[lang];
   return (
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-24">

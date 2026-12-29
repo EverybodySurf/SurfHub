@@ -7,8 +7,10 @@ import {
   type DirectoryCategory,
 } from '@/lib/directory';
 import { DirectoryCard } from './DirectoryCard';
+import { useLanguage, type I18nKey } from '@/lib/i18n';
 
 export function DirectoryExplorer() {
+  const { t } = useLanguage();
   const [category, setCategory] = useState<DirectoryCategory | 'all'>('all');
   const [query, setQuery] = useState('');
   const results = useMemo(() => searchDirectory(query, category), [query, category]);
@@ -26,14 +28,14 @@ export function DirectoryExplorer() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search beaches, cafés, rentals, areas… try “Moule” or “coffee”"
-            aria-label="Search the directory"
+            placeholder={t('dir.searchPlaceholder')}
+            aria-label={t('dir.searchAria')}
             className="w-full rounded-full border bg-card py-3 pl-12 pr-11 text-base shadow-sm outline-none ring-primary/40 transition focus:ring-2"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              aria-label="Clear search"
+              aria-label={t('search.clear')}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-muted p-1"
             >
               <X className="h-4 w-4" />
@@ -42,32 +44,32 @@ export function DirectoryExplorer() {
         </div>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button className={chip(category === 'all')} onClick={() => setCategory('all')}>
-            All · {directoryEntries.length}
+            {t('dir.all')} · {directoryEntries.length}
           </button>
           {directoryCategories.map((c) => (
             <button key={c.id} className={chip(category === c.id)} onClick={() => setCategory(c.id)}>
-              {c.label} · {c.count}
+              {t(`cat.${c.id}` as I18nKey)} · {c.count}
             </button>
           ))}
         </div>
       </div>
 
       <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
-        {results.length} {results.length === 1 ? 'place' : 'places'}
-        {query ? <> for “{query}”</> : null}
+        {results.length} {results.length === 1 ? t('dir.place') : t('dir.places')}
+        {query ? <> {t('dir.forQuery', { q: query })}</> : null}
       </p>
 
       {results.length === 0 ? (
         <div className="mt-10 rounded-2xl bg-muted/60 p-8 text-center">
-          <p className="font-semibold">Nothing in our directory matches that yet.</p>
+          <p className="font-semibold">{t('dir.noMatch')}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Try a beach, an area like Le Moule, or a category — or clear the search.
+            {t('dir.noMatchHint')}
           </p>
           <button
             onClick={() => { setQuery(''); setCategory('all'); }}
             className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
-            Show everything
+            {t('dir.showEverything')}
           </button>
         </div>
       ) : (
