@@ -47,6 +47,34 @@ export function isYoutubeItem(item: FeedItem): boolean {
 }
 
 /**
+ * Full-bleed thumbnail URL (Luis, 2026-12-28: every tile edge-to-edge,
+ * like the Lohan Jules tile — no bars, no gaps).
+ *
+ * The old sddefault/hqdefault variants are 4:3 canvases with the real
+ * frame letterboxed (landscape) or pillarboxed (Shorts) inside black
+ * bars, so object-cover alone left bars visible on medium/square/
+ * 3:2 tiles. The true-aspect variants have no baked-in bars:
+ * - Landscape → hq720 (1280×720, true 16:9)
+ * - Short     → oar2 (true 9:16 portrait)
+ * Next/Image resizes them to the tile via `sizes`, so delivered bytes
+ * stay in the 640px class despite the larger source. Missing variants
+ * 404, and YouTubePlayer falls back to sddefault with a CSS zoom-crop
+ * that pushes the bars out of frame.
+ */
+export function youtubeThumbnailUrl(videoId: string, isShort?: boolean): string {
+  return isShort
+    ? `https://i.ytimg.com/vi/${videoId}/oar2.jpg`
+    : `https://i.ytimg.com/vi/${videoId}/hq720.jpg`;
+}
+
+/** Always-available 4:3 fallback; needs the bar-crop zoom in the tile. */
+export function youtubeThumbnailFallbackUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`;
+}
+
+const YT_THUMBNAIL_RE = /i\.ytimg\.com\/vi\/[a-zA-Z0-9_-]+\/(?:sddefault|hqdefault|mqdefault|maxresdefault|hq720|oar2|oardefault|default)\.jpg/;
+
+/**
  * Map a FeedItem to YouTubePlayer props.
  * Returns null if the item isn't a valid YouTube video.
  */
@@ -68,7 +96,12 @@ export function toYoutubePlayerProps(item: FeedItem): {
     title: item.title || item.content || '',
     channelTitle: (item as any).channelTitle || item.source || 'YouTube',
     channelId: (item as any).channelId || '',
-    thumbnail: item.image || `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
+    // Swap stock ytimg variants for the true-aspect full-bleed one;
+    // keep a genuinely custom (non-ytimg) image as supplied.
+    thumbnail:
+      item.image && !YT_THUMBNAIL_RE.test(item.image)
+        ? item.image
+        : youtubeThumbnailUrl(videoId, item.isShort),
     isShort: item.isShort,
   };
 }

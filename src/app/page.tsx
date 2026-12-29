@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { GoodVibesFeed } from '@/components/feeds/GoodVibesFeed';
 import { GuadeloupeFeed } from '@/components/feeds/GuadeloupeFeed';
@@ -9,15 +10,30 @@ import SurfMapSection from '@/components/surf-map/SurfMapSection';
 import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
 import { MapPin, X, Loader2 } from 'lucide-react';
 import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
+import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import type { FeedItem } from '@/hooks/use-feed';
 
 import type { CardSize } from '@/data/hero-collage-data';
 import { heroSets, pickHeroSet } from '@/data/hero-sets';
 
 type FeedType = 'feelgood' | 'local' | 'global';
+
+/**
+ * "surf report <spot>" intent (Luis, 2026-12-28): spoken or typed
+ * queries starting with "surf report" route to the swell forecaster
+ * for that spot instead of video search. Returns the spot (possibly
+ * empty), or null when the query isn't a surf-report intent.
+ */
+function parseSurfReportIntent(query: string): string | null {
+  const match = query
+    .trim()
+    .match(/^surf\s+reports?\b[\s:,\-]*(?:for\s+|at\s+|in\s+)?(.*)$/i);
+  return match ? match[1].trim() : null;
+}
 import { shuffleArray, generateCollageLayout } from '@/lib/surf-map/image-utils';
 
 export default function HomePage() {
+  const router = useRouter();
   const [activeFeed, setActiveFeed] = useState<FeedType>('local');
   const [scrollY, setScrollY] = useState(0);
   const [layout, setLayout] = useState(generateCollageLayout());
@@ -51,15 +67,33 @@ export default function HomePage() {
   const [searchItems, setSearchItems] = useState<FeedItem[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  // Submit a query (Enter or voice final): "surf report <spot>" routes
+  // to the forecaster; anything else is a video search.
+  const submitQuery = useCallback((raw: string) => {
+    const q = raw.trim();
+    if (!q) return;
+    const spot = parseSurfReportIntent(q);
+    if (spot !== null) {
+      router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+      return;
+    }
+    setActiveQuery(q);
+  }, [router]);
 
   // Debounced search-as-you-type (Enter submits immediately via form).
+  // Paused while voice is listening (interim transcript fills the box)
+  // and for surf-report intent (Enter/mic-final routes to forecaster).
   useEffect(() => {
     const q = searchInput.trim();
     if (!q) { setActiveQuery(''); return; }
-    if (q.length < 3) return;
+    if (q.length < 3 || voiceListening) return;
+    if (parseSurfReportIntent(q) !== null) return;
     const t = setTimeout(() => setActiveQuery(q), 700);
     return () => clearTimeout(t);
-  }, [searchInput]);
+  }, [searchInput, voiceListening]);
 
   useEffect(() => {
     if (!activeQuery) { setSearchItems([]); setSearchError(null); return; }
@@ -262,8 +296,7 @@ export default function HomePage() {
             className="relative"
             onSubmit={(e) => {
               e.preventDefault();
-              const q = searchInput.trim();
-              if (q) setActiveQuery(q);
+              submitQuery(searchInput);
             }}
           >
             <svg
@@ -283,23 +316,41 @@ export default function HomePage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search surf videos..."
-              aria-label="Search surf videos"
-              className="w-full h-12 pl-11 pr-11 rounded-2xl bg-muted/60 border-0 outline-none text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset"
+              placeholder={voiceListening ? 'Listening…' : 'Search videos, or "surf report Le Moule"...'}
+              aria-label="Search surf videos, or surf report plus a spot"
+              className="w-full h-12 pl-11 pr-24 rounded-2xl bg-muted/60 border-0 outline-none text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset"
             />
-            {searchLoading ? (
-              <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60 animate-spin" />
-            ) : searchInput ? (
-              <button
-                type="button"
-                onClick={clearSearch}
-                aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted-foreground/70 hover:text-foreground transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {searchLoading && (
+                <Loader2 className="h-4 w-4 text-muted-foreground/60 animate-spin" />
+              )}
+              {!searchLoading && searchInput && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Clear search"
+                  className="p-1.5 rounded-full text-muted-foreground/70 hover:text-foreground transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              <VoiceSearchButton
+                onTranscript={(text) => { setSearchInput(text); setVoiceError(null); }}
+                onFinalTranscript={(text) => { setSearchInput(text); submitQuery(text); }}
+                onListeningChange={setVoiceListening}
+                onError={setVoiceError}
+              />
+            </div>
           </form>
+          {voiceError ? (
+            <p className="text-xs text-red-500/90 px-1" role="alert">{voiceError}</p>
+          ) : parseSurfReportIntent(searchInput) !== null ? (
+            <p className="text-xs text-muted-foreground px-1">
+              Press Enter for the surf report
+              {parseSurfReportIntent(searchInput) ? <> for <span className="text-foreground font-medium">{parseSurfReportIntent(searchInput)}</span></> : null}
+              .
+            </p>
+          ) : null}
 
           {/* Feed toggle pills (hidden while search results are showing) */}
           {!activeQuery && (

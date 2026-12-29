@@ -146,7 +146,12 @@ export async function refreshFeedCache(): Promise<void> {
 }
 
 
-/** Map raw YouTube scraper videos to feed items (sddefault 640px thumbs). */
+/**
+ * Map raw YouTube scraper videos to feed items. Thumbnails use the
+ * true-aspect full-bleed variants (hq720 landscape / oar2 Shorts, set
+ * in applyShortsDetection) — sddefault/hqdefault are 4:3 canvases with
+ * black bars baked in. sddefault stays as thumbnailFallback.
+ */
 function mapYouTubeVideos(videos: any[], targetFeed: string): any[] {
   return videos.map((v: any) => ({
     id: `yt_${v.id}`,
@@ -157,8 +162,8 @@ function mapYouTubeVideos(videos: any[], targetFeed: string): any[] {
     content: v.title?.slice(0, 100) || '',
     source: v.source || '',
     videoUrl: v.videoUrl || '',
-    image: `https://i.ytimg.com/vi/${v.id}/sddefault.jpg`,
-    thumbnailFallback: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
+    image: `https://i.ytimg.com/vi/${v.id}/hq720.jpg`,
+    thumbnailFallback: `https://i.ytimg.com/vi/${v.id}/sddefault.jpg`,
     timestamp: v.timestamp,
     hasValidTimestamp: v.hasValidTimestamp,
     platform: 'youtube',
@@ -175,7 +180,14 @@ async function applyShortsDetection(items: any[]): Promise<any[]> {
   return items.map(item => {
     let isShort = shortsMap.get(item.id.replace(/^yt_/, ''));
     if (isShort === undefined) isShort = (item.title || '').toLowerCase().includes('#shorts');
-    return { ...item, isShort: !!isShort, size: isShort ? 'tall' : 'horizontal' };
+    const vid = item.id.replace(/^yt_/, '');
+    return {
+      ...item,
+      isShort: !!isShort,
+      size: isShort ? 'tall' : 'horizontal',
+      // True-aspect thumbnail so tiles bleed edge to edge, no bars.
+      image: `https://i.ytimg.com/vi/${vid}/${isShort ? 'oar2' : 'hq720'}.jpg`,
+    };
   });
 }
 
@@ -349,14 +361,21 @@ export async function GET(request: Request) {
       return item;
     });
   
-  // Sanitize images — replace video page URLs with proper thumbnails
+  // Sanitize images — replace video page URLs with proper thumbnails,
+  // and upgrade stock 4:3 ytimg variants (black bars baked in) to the
+  // true-aspect full-bleed variants.
   filteredContent = filteredContent.map((item: any) => {
     const img = item.image || '';
+    const ytThumb = img.match(/i\.ytimg\.com\/vi\/([a-zA-Z0-9_-]{11})\/(?:sddefault|hqdefault|mqdefault|maxresdefault|default)\.jpg/);
+    if (ytThumb) {
+      item.image = `https://i.ytimg.com/vi/${ytThumb[1]}/${item.isShort ? 'oar2' : 'hq720'}.jpg`;
+      return item;
+    }
     // If image is a YouTube video URL (not a thumbnail), derive thumbnail
     if (img.includes('youtube.com/watch') || img.includes('youtu.be/') || img.includes('youtube.com/embed')) {
       const vid = img.match(/(?:v=|\/)([a-zA-Z0-9_-]{11})(?:[?&]|$)/)?.[1];
       if (vid) {
-        item.image = `https://i.ytimg.com/vi/${vid}/sddefault.jpg`;
+        item.image = `https://i.ytimg.com/vi/${vid}/${item.isShort ? 'oar2' : 'hq720'}.jpg`;
       } else {
         item.image = ''; // clear bad URL, component will handle
       }

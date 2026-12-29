@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { youtubeThumbnailFallbackUrl } from '@/lib/youtube-utils';
 import { VideoModal } from './VideoModal';
 
 // Card import removed — thumbnail is standalone rounded, channel info below
@@ -15,19 +16,6 @@ interface YouTubePlayerProps {
   isShort?: boolean;
   /** Masonry tile aspect (Pinterest layout); defaults by isShort. */
   aspectClass?: string;
-}
-
-/**
- * Check if a thumbnail image is portrait (short) by measuring its aspect ratio.
- * YouTube Shorts thumbnails are ~9:16, regular videos are ~16:9.
- */
-function isPortraitThumbnail(src: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const img = new window.Image();
-    img.onload = () => resolve(img.naturalHeight > img.naturalWidth);
-    img.onerror = () => resolve(false);
-    img.src = src;
-  });
 }
 
 /**
@@ -48,13 +36,28 @@ export function YouTubePlayer({
   const [hasInteracted, setHasInteracted] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [isShort, setIsShort] = useState(propIsShort ?? false);
+  const isShort = propIsShort ?? false;
+  // Full-bleed thumbnail: primary is the true-aspect variant (hq720 /
+  // oar2, no baked-in bars). If YouTube has no such variant it 404s and
+  // we fall back to the 4:3 sddefault, zoom-cropped so its black bars
+  // are pushed out of the tile (see className below).
+  const [thumbSrc, setThumbSrc] = useState(thumbnail);
+  const [usingFallbackThumb, setUsingFallbackThumb] = useState(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // On mount, check thumbnail aspect ratio if the prop didn't already flag it
-  if (!propIsShort && !hasInteracted && typeof window !== 'undefined') {
-    isPortraitThumbnail(thumbnail).then(setIsShort);
-  }
+  useEffect(() => {
+    setThumbSrc(thumbnail);
+    setUsingFallbackThumb(false);
+  }, [thumbnail, videoId]);
+
+  const handleThumbError = useCallback(() => {
+    setThumbSrc((current) => {
+      const fallback = youtubeThumbnailFallbackUrl(videoId);
+      if (current === fallback) return current;
+      setUsingFallbackThumb(true);
+      return fallback;
+    });
+  }, [videoId]);
 
   const clearTimer = useCallback(() => {
     if (hoverTimer.current) {
@@ -130,10 +133,22 @@ export function YouTubePlayer({
           ) : (
             <>
               <Image
-                src={thumbnail}
+                src={thumbSrc}
                 alt={title}
                 fill
-                className="object-cover group-hover:scale-105 transition-transform duration-500"
+                onError={handleThumbError}
+                className={cn(
+                  'object-cover object-center transition-transform duration-500',
+                  // sddefault fallback is a 4:3 canvas: landscape frames
+                  // occupy the middle 75% of its height, Shorts the
+                  // middle ~42% of its width. Zoom-crop past the bars
+                  // so the photo still bleeds edge to edge.
+                  usingFallbackThumb
+                    ? isShort
+                      ? 'scale-[1.45] group-hover:scale-[1.52]'
+                      : 'scale-[1.34] group-hover:scale-[1.41]'
+                    : 'group-hover:scale-105'
+                )}
                 sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
               />
 
