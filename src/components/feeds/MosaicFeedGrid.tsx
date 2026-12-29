@@ -6,7 +6,7 @@ import { isYoutubeItem, toYoutubePlayerProps } from '@/lib/youtube-utils';
 import { YouTubePlayer } from '@/components/feeds/YouTubePlayer';
 import { InstagramCard } from '@/components/feeds/InstagramCard';
 import { ArticleModal } from '@/components/feeds/ArticleModal';
-import { translate, useLanguage, type Lang } from '@/lib/i18n';
+import { localeFor, translate, useLanguage, type Lang } from '@/lib/i18n';
 
 /**
  * Pinterest-style masonry feed (Luis, 2026-12-28): manual flex columns
@@ -132,7 +132,7 @@ function groupLabel(key: string, sample: Date, now: Date, lang: Lang = 'en'): st
   const sameYear =
     new Intl.DateTimeFormat('en-US', { timeZone: FEED_TIME_ZONE, year: 'numeric' }).format(sample) ===
     new Intl.DateTimeFormat('en-US', { timeZone: FEED_TIME_ZONE, year: 'numeric' }).format(now);
-  return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+  return new Intl.DateTimeFormat(localeFor(lang), {
     timeZone: FEED_TIME_ZONE,
     weekday: 'long',
     month: 'short',
@@ -189,7 +189,7 @@ export function groupFeedItemsByDate(items: FeedItem[], now = new Date(), lang: 
 
 /** Short date parts in Guadeloupe time, for range labels. */
 function shortDateParts(date: Date, lang: Lang = 'en'): { month: string; day: string; year: string } {
-  const parts = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+  const parts = new Intl.DateTimeFormat(localeFor(lang), {
     timeZone: FEED_TIME_ZONE,
     month: 'short',
     day: 'numeric',

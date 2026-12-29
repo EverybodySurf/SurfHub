@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useLanguage } from '@/lib/i18n';
+import { localeFor, useLanguage } from '@/lib/i18n';
 
 /**
  * Voice search mic for the homepage search bar (Luis, 2026-12-28).
@@ -86,7 +86,7 @@ export function VoiceSearchButton({
 
     const recognition = new Ctor();
     recognitionRef.current = recognition;
-    recognition.lang = lang === 'fr' ? 'fr-FR' : 'en-US';
+    recognition.lang = localeFor(lang);
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;

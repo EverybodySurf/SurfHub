@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { MessageSquare, Pin, Send, Trash2, Waves } from 'lucide-react';
 import { FORUM_TOPICS, type ForumThread, type ForumTopicId } from '@/lib/forum-topics';
 import { cn } from '@/lib/utils';
-import { useLanguage, type I18nKey, type Lang } from '@/lib/i18n';
+import { localeFor, translate, useLanguage, type I18nKey, type Lang } from '@/lib/i18n';
 
 /**
  * Forum MVP (Luis, 2026-12-28): speak your truth. Seeded topics,
@@ -19,14 +19,14 @@ const inputClass =
 
 function timeAgo(iso: string, lang: Lang = 'en'): string {
   const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return lang === 'fr' ? "à l'instant" : 'just now';
+  if (seconds < 60) return translate(lang, 'forum.justNow');
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString(localeFor(lang));
 }
 
 export function ForumClient() {

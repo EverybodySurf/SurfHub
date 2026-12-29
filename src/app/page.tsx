@@ -32,7 +32,7 @@ type FeedType = 'feelgood' | 'local' | 'global';
 function parseSurfReportIntent(query: string): string | null {
   const match = query
     .trim()
-    .match(/^(?:surf\s+reports?|rapport(?:\s+de)?\s+surf|m[ée]t[ée]o\s+surf)\b[\s:,\-]*(?:for\s+|at\s+|in\s+|pour\s+|à\s+)?(.*)$/i);
+    .match(/^(?:surf\s+reports?|rapport(?:\s+de)?\s+surf|m[ée]t[ée]o\s+surf|informe(?:\s+de)?\s+surf|relat[óo]rio(?:\s+de)?\s+surf|surfbericht|bollettino\s+surf|surfrapport)\b[\s:,\-]*(?:for\s+|at\s+|in\s+|pour\s+|à\s+|para\s+|per\s+|für\s+|voor\s+)?(.*)$/i);
   return match ? match[1].trim() : null;
 }
 import { shuffleArray, generateCollageLayout } from '@/lib/surf-map/image-utils';

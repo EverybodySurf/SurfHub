@@ -14,7 +14,7 @@ export function Footer() {
         <p className="text-sm text-muted-foreground">
           <T k="footer.tagline" />
         </p>
-        <LanguageToggle className="text-muted-foreground" />
+        <LanguageToggle className="text-muted-foreground" dropUp />
       </div>
     </footer>
   );

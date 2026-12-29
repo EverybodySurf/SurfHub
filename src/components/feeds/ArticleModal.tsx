@@ -3,7 +3,7 @@
 import { useEffect, useCallback } from 'react';
 import { X, ExternalLink } from 'lucide-react';
 import type { FeedItem } from '@/hooks/use-feed';
-import { useLanguage } from '@/lib/i18n';
+import { localeFor, useLanguage } from '@/lib/i18n';
 
 /**
  * Near-fullscreen article modal (Luis, 2026-12-28): clicking a
@@ -37,7 +37,7 @@ export function ArticleModal({ item, onClose }: { item: FeedItem; onClose: () =>
     undefined;
   const source = item.source || item.channelTitle || (item as any).author;
   const date = item.timestamp
-    ? new Date(item.timestamp).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
+    ? new Date(item.timestamp).toLocaleDateString(localeFor(lang), {
         year: 'numeric',
         month: 'long',
         day: 'numeric',

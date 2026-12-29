@@ -1,6 +1,6 @@
 'use client';
 
-import { useLanguage, type Lang } from '@/lib/i18n';
+import { useLanguage } from '@/lib/i18n';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Waves, HeartHandshake, Leaf, ShieldAlert, BookOpen, MessagesSquare } from 'lucide-react';
@@ -134,18 +134,19 @@ const sources = [
 
 export function SurfGuide() {
   const { lang, setLang } = useLanguage();
-  const t = content[lang];
+  // Guide body is written in EN/FR; other site languages read it in English.
+  const t = content[lang === 'fr' ? 'fr' : 'en'];
   return (
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-24">
       <div className="flex items-start justify-between gap-4">
         <p className="text-sm font-semibold uppercase tracking-widest text-primary">{t.eyebrow}</p>
         <div className="flex shrink-0 rounded-full bg-muted p-1 text-sm font-semibold" role="group" aria-label="Language">
-          {(['en', 'fr'] as Lang[]).map((l) => (
+          {(['en', 'fr'] as const).map((l) => (
             <button
               key={l}
               onClick={() => setLang(l)}
-              aria-pressed={lang === l}
-              className={`rounded-full px-3 py-1 uppercase transition ${lang === l ? 'bg-primary text-primary-foreground shadow' : ''}`}
+              aria-pressed={(lang === 'fr' ? 'fr' : 'en') === l}
+              className={`rounded-full px-3 py-1 uppercase transition ${(lang === 'fr' ? 'fr' : 'en') === l ? 'bg-primary text-primary-foreground shadow' : ''}`}
             >
               {l}
             </button>
