@@ -40,13 +40,16 @@ export function isInstagramItem(item: FeedItem): boolean {
   );
 }
 
-// Rhythm: landscape anchors, a tall tile every few, a photo to break it up.
-// With column flow this keeps every column mixed instead of one column
-// collecting all the tall tiles.
+// Rhythm (Luis, 2026-12-28 evening): open with the bigger vertical
+// top-left, a mini tile right under it, then the vertical rhythm
+// continues mixed with landscape anchors and photos. With column flow
+// this keeps every column mixed instead of one column collecting all
+// the tall tiles. If a feed has no tall item, mosaicOrder falls back
+// to whatever remains, so the opening degrades gracefully.
 const PATTERN: TileKind[] = [
-  'landscape', 'tall', 'landscape', 'photo',
-  'tall', 'landscape', 'landscape', 'tall',
-  'photo', 'landscape', 'tall', 'landscape',
+  'tall', 'photo', 'tall', 'landscape',
+  'landscape', 'tall', 'photo', 'landscape',
+  'tall', 'landscape', 'tall', 'photo',
 ];
 
 /** Interleave items by tile kind following PATTERN, preserving order within each kind. */
@@ -78,6 +81,9 @@ const ASPECTS: Record<TileKind, string[]> = {
 };
 
 function tileAspect(item: FeedItem, index: number): string {
+  // Opening rhythm: hero vertical at full 9:16, mini tile under it.
+  if (index === 0 && tileKind(item) === 'tall') return 'aspect-[9/16]';
+  if (index === 1) return 'aspect-square';
   const options = ASPECTS[tileKind(item)];
   let hash = index;
   for (let i = 0; i < item.id.length; i++) hash += item.id.charCodeAt(i);
