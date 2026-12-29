@@ -58,9 +58,12 @@ export default function UnifiedMap({
   const spotMarkersRef = useRef<L.Marker[]>([]);
   const amenityMarkersRef = useRef<L.Marker[]>([]);
   const zoomContainerRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const [showGestureHint, setShowGestureHint] = useState(false);
   const [zoom, setZoom] = useState(10);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mapInViewRef = useRef(false);
+  const gestureLearnedRef = useRef(false);
   const guadeloupeCenter: L.LatLngExpression = [16.25, -61.55];
   const defaultZoom = 10;
 
@@ -92,17 +95,16 @@ export default function UnifiedMap({
             // Two fingers = they got it; dismiss hint immediately.
             if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
             setShowGestureHint(false);
-          } else if (e.touches.length === 1) {
-            // First one-finger touch: teach the gesture once per device
-            // (Luis, 2026-12-29, cooperative gestures + first-touch hint).
-            try {
-              if (!localStorage.getItem('surfhub-map-gesture-hint')) {
-                localStorage.setItem('surfhub-map-gesture-hint', '1');
-                setShowGestureHint(true);
-                if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
-                hintTimerRef.current = setTimeout(() => setShowGestureHint(false), 2000);
-              }
-            } catch { /* private mode: skip hint */ }
+          }
+        }, { passive: true });
+        // A real two-finger pan/zoom means the gesture is learned —
+        // retire the hint for good on this device (Luis, 2026-12-29).
+        el.addEventListener('touchmove', (e) => {
+          if (e.touches.length >= 2 && !gestureLearnedRef.current) {
+            gestureLearnedRef.current = true;
+            if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+            setShowGestureHint(false);
+            try { localStorage.setItem('surfhub-map-gesture-learned', '1'); } catch { /* private mode */ }
           }
         }, { passive: true });
         const release = (e: TouchEvent) => {
@@ -141,6 +143,43 @@ export default function UnifiedMap({
       if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
     };
     return () => { if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
+  }, []);
+
+  // Gesture hint (Luis, 2026-12-29): instead of a one-time first-touch
+  // note that's easy to scroll past and miss forever, the hint stays
+  // visible while the page is scrolling through/over the map, fades out
+  // ~800ms after scrolling stops on the map, and reappears on the next
+  // scroll pass — until a successful two-finger pan/zoom marks it learned.
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    try {
+      if (localStorage.getItem('surfhub-map-gesture-learned')) {
+        gestureLearnedRef.current = true;
+        return;
+      }
+    } catch { /* private mode: still show hint per session */ }
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        mapInViewRef.current = entry.isIntersecting;
+        if (!entry.isIntersecting) setShowGestureHint(false);
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(wrapper);
+    const onScroll = () => {
+      if (gestureLearnedRef.current || !mapInViewRef.current) return;
+      setShowGestureHint(true);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = setTimeout(() => setShowGestureHint(false), 800);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    };
   }, []);
 
   // Wire zoom buttons
@@ -208,7 +247,7 @@ export default function UnifiedMap({
   }, [selectedSpot, selectedAmenity, centerOn]);
 
   return (
-    <div className="relative h-full w-full">
+    <div ref={wrapperRef} className="relative h-full w-full">
       {/* Brand tooltip styles */}
       <style>{`
         .leaflet-tooltip.tooltip-brand {
@@ -290,26 +329,24 @@ export default function UnifiedMap({
         .map-zoom-18 .pin-label { font-size: 12px; padding: 4px 8px; }
         .pin-label-selected { opacity: 1 !important; background: rgba(255,255,255,0.97); }
         .dark .pin-label { background: rgba(31,41,55,0.88); color: #f3f4f6; }
-        .gesture-hint { animation: gesture-hint-fade 2s ease forwards; }
-        @keyframes gesture-hint-fade {
-          0% { opacity: 0; transform: translateY(6px); }
-          15% { opacity: 1; transform: translateY(0); }
-          75% { opacity: 1; }
-          100% { opacity: 0; }
-        }
+        .gesture-hint { transition: opacity 0.35s ease, transform 0.35s ease; }
       `}</style>
       {/* Custom zoom controls */}
       <div ref={zoomContainerRef} className="absolute top-24 sm:top-16 right-4 z-[1000] flex flex-col gap-1">
         <button className="custom-zoom-in h-9 w-9 rounded-xl bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 active:from-teal-600 active:to-cyan-700 text-white flex items-center justify-center text-lg font-bold transition-all shadow-md cursor-pointer border-none" aria-label="Zoom in">+</button>
         <button className="custom-zoom-out h-9 w-9 rounded-xl bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 active:from-teal-600 active:to-cyan-700 text-white flex items-center justify-center text-lg font-bold transition-all shadow-md cursor-pointer border-none" aria-label="Zoom out">−</button>
       </div>
-      {showGestureHint && (
-        <div className="pointer-events-none absolute inset-0 z-[1100] flex items-center justify-center" aria-hidden="true">
-          <div className="gesture-hint rounded-full border border-white/25 bg-black/45 px-5 py-2.5 text-sm font-medium text-white shadow-lg backdrop-blur-[2px] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-            {t('map.gestureHint')}
-          </div>
+      <div className="pointer-events-none absolute inset-0 z-[1100] flex items-center justify-center" aria-hidden="true">
+        <div
+          className="gesture-hint rounded-full border border-white/25 bg-black/45 px-5 py-2.5 text-sm font-medium text-white shadow-lg backdrop-blur-[2px] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]"
+          style={{
+            opacity: showGestureHint ? 1 : 0,
+            transform: showGestureHint ? 'translateY(0)' : 'translateY(6px)',
+          }}
+        >
+          {t('map.gestureHint')}
         </div>
-      )}
+      </div>
       <div ref={containerRef} style={{ height: '100%', width: '100%' }} className={`z-0 rounded-lg map-zoom-${zoom}`} />
     </div>
   );
