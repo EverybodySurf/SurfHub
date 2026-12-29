@@ -6,6 +6,7 @@ import { Footer } from '@/components/layout/Footer';
 import { Toaster } from "@/components/ui/toaster";
 import { cn } from '@/lib/utils';
 import { ThemeProvider } from '@/components/theme/theme-provider';
+import { LanguageProvider } from '@/lib/i18n';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -46,9 +47,11 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
         >
-          <Header />
-          <main className="flex-1 min-w-0">{children}</main>
-          <Footer />
+          <LanguageProvider>
+            <Header />
+            <main className="flex-1 min-w-0">{children}</main>
+            <Footer />
+          </LanguageProvider>
           <Toaster />
         </ThemeProvider>
       </body>

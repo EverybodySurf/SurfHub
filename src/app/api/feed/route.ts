@@ -145,10 +145,89 @@ export async function refreshFeedCache(): Promise<void> {
   feedCache.clear();
 }
 
+
+/**
+ * Map raw YouTube scraper videos to feed items. Thumbnails use the
+ * true-aspect full-bleed variants (hq720 landscape / oar2 Shorts, set
+ * in applyShortsDetection) — sddefault/hqdefault are 4:3 canvases with
+ * black bars baked in. sddefault stays as thumbnailFallback.
+ */
+function mapYouTubeVideos(videos: any[], targetFeed: string): any[] {
+  return videos.map((v: any) => ({
+    id: `yt_${v.id}`,
+    feed: targetFeed,
+    size: 'horizontal',
+    type: 'video',
+    title: v.title || '',
+    content: v.title?.slice(0, 100) || '',
+    source: v.source || '',
+    videoUrl: v.videoUrl || '',
+    image: `https://i.ytimg.com/vi/${v.id}/hq720.jpg`,
+    thumbnailFallback: `https://i.ytimg.com/vi/${v.id}/sddefault.jpg`,
+    timestamp: v.timestamp,
+    hasValidTimestamp: v.hasValidTimestamp,
+    platform: 'youtube',
+    channelId: v.channelId || '',
+    channelTitle: v.channelTitle || v.source || '',
+  }));
+}
+
+/** Tag isShort/size on mapped YouTube items via duration detection. */
+async function applyShortsDetection(items: any[]): Promise<any[]> {
+  if (items.length === 0) return items;
+  const videoIds = items.map(i => i.id.replace(/^yt_/, '')).filter(Boolean) as string[];
+  const shortsMap = await detectShorts(videoIds);
+  return items.map(item => {
+    let isShort = shortsMap.get(item.id.replace(/^yt_/, ''));
+    if (isShort === undefined) isShort = (item.title || '').toLowerCase().includes('#shorts');
+    const vid = item.id.replace(/^yt_/, '');
+    return {
+      ...item,
+      isShort: !!isShort,
+      size: isShort ? 'tall' : 'horizontal',
+      // True-aspect thumbnail so tiles bleed edge to edge, no bars.
+      image: `https://i.ytimg.com/vi/${vid}/${isShort ? 'oar2' : 'hq720'}.jpg`,
+    };
+  });
+}
+
+/**
+ * Homepage video search (?q=): YouTube relevance search through the same
+ * feed door. No 90-day age filter — classics (e.g. "endless summer")
+ * must surface. Cached per query in the shared feed cache.
+ */
+async function searchVideos(q: string) {
+  const cacheKey = `search:${q.toLowerCase()}`;
+  const cached = getCachedFeed(cacheKey);
+  if (cached) return cached;
+  const result = await scrapeYouTube(q, 50, 'relevance');
+  let items: any[] = [];
+  if (result.success && result.items.length > 0) {
+    const seen = new Set<string>();
+    items = mapYouTubeVideos(result.items, 'search').filter(i => {
+      if (seen.has(i.id)) return false;
+      seen.add(i.id);
+      return true;
+    });
+    items = await applyShortsDetection(items);
+  }
+  const body = {
+    success: true, feed: 'search', q, real: items.length > 0,
+    items, count: items.length,
+    counts: { youtube: items.length, instagram: 0, twitter: 0 },
+    scrapedAt: new Date().toISOString(),
+    note: items.length > 0 ? 'YouTube search results' : 'No results',
+  };
+  if (items.length > 0) setCachedFeed(cacheKey, body);
+  return body;
+}
+
 // Unified feed endpoint — aggregates all scraped content with 24hr filter
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const feed = searchParams.get('feed') || 'all'; // feelgood, local, global, all
+  const q = (searchParams.get('q') || '').trim().slice(0, 100);
+  if (q) return NextResponse.json(await searchVideos(q));
   const forceRefresh = searchParams.get('refresh') === 'true';
 
   // Always load curated items fresh (never cached — approvals must appear immediately)
@@ -198,26 +277,7 @@ export async function GET(request: Request) {
         const result = await scrapeYouTube(query, MAX_RESULTS);
         if (result.success && result.items.length > 0) {
           console.log(`🎥 "${query}" → ${result.items.length} videos for ${targetFeed}`);
-          const mappedVideos = result.items.map((v: any) => {
-            const videoId = v.id;
-            return {
-              id: `yt_${videoId}`,
-              feed: targetFeed,
-              size: 'horizontal',
-              type: 'video',
-              title: v.title || '',
-              content: v.title?.slice(0, 100) || '',
-              source: v.source || '',
-              videoUrl: v.videoUrl || '',
-              image: `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
-              thumbnailFallback: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-              timestamp: v.timestamp,
-              hasValidTimestamp: v.hasValidTimestamp,
-              platform: 'youtube',
-              channelId: v.channelId || '',
-              channelTitle: v.channelTitle || v.source || '',
-            };
-          });
+          const mappedVideos = mapYouTubeVideos(result.items, targetFeed);
           youtubeItems.push(...mappedVideos);
         } else {
           console.log(`🎥 "${query}" → no results`);
@@ -236,26 +296,7 @@ export async function GET(request: Request) {
     });
     console.log(`🎥 After dedup: ${youtubeItems.length} unique videos`);
 
-    // Detect shorts via batch videos API
-    if (youtubeItems.length > 0) {
-      const videoIds = youtubeItems
-        .map(item => item.id.replace(/^yt_/, ''))
-        .filter(Boolean) as string[];
-
-      const shortsMap = await detectShorts(videoIds);
-
-      youtubeItems = youtubeItems.map(item => {
-        const videoId = item.id.replace(/^yt_/, '');
-        let isShort = shortsMap.get(videoId);
-
-        // Fallback: check title for #Shorts if API didn't return info
-        if (isShort === undefined) {
-          isShort = (item.title || '').toLowerCase().includes('#shorts');
-        }
-
-        return { ...item, isShort: !!isShort, size: isShort ? 'tall' : 'horizontal' };
-      });
-    }
+    youtubeItems = await applyShortsDetection(youtubeItems);
   }
   
   // Instagram — try VPS scraped data first, fall back to browser
@@ -320,14 +361,21 @@ export async function GET(request: Request) {
       return item;
     });
   
-  // Sanitize images — replace video page URLs with proper thumbnails
+  // Sanitize images — replace video page URLs with proper thumbnails,
+  // and upgrade stock 4:3 ytimg variants (black bars baked in) to the
+  // true-aspect full-bleed variants.
   filteredContent = filteredContent.map((item: any) => {
     const img = item.image || '';
+    const ytThumb = img.match(/i\.ytimg\.com\/vi\/([a-zA-Z0-9_-]{11})\/(?:sddefault|hqdefault|mqdefault|maxresdefault|default)\.jpg/);
+    if (ytThumb) {
+      item.image = `https://i.ytimg.com/vi/${ytThumb[1]}/${item.isShort ? 'oar2' : 'hq720'}.jpg`;
+      return item;
+    }
     // If image is a YouTube video URL (not a thumbnail), derive thumbnail
     if (img.includes('youtube.com/watch') || img.includes('youtu.be/') || img.includes('youtube.com/embed')) {
       const vid = img.match(/(?:v=|\/)([a-zA-Z0-9_-]{11})(?:[?&]|$)/)?.[1];
       if (vid) {
-        item.image = `https://i.ytimg.com/vi/${vid}/sddefault.jpg`;
+        item.image = `https://i.ytimg.com/vi/${vid}/${item.isShort ? 'oar2' : 'hq720'}.jpg`;
       } else {
         item.image = ''; // clear bad URL, component will handle
       }

@@ -1,27 +1,53 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { GoodVibesFeed } from '@/components/feeds/GoodVibesFeed';
 import { GuadeloupeFeed } from '@/components/feeds/GuadeloupeFeed';
 import { GlobalSurfFeed } from '@/components/feeds/GlobalSurfFeed';
 import SurfMapSection from '@/components/surf-map/SurfMapSection';
 import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
-import { MapPin } from 'lucide-react';
+import { MapPin, X, Loader2, ChevronDown } from 'lucide-react';
+import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
+import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
+import { HomeDirectorySection } from '@/components/directory/HomeDirectorySection';
+import { HomeGuideTeaser } from '@/components/guide/HomeGuideTeaser';
+import { HomeSurfReports } from '@/components/home/HomeSurfReports';
+import { HomeForumTeaser } from '@/components/home/HomeForumTeaser';
+import type { FeedItem } from '@/hooks/use-feed';
+import { useLanguage } from '@/lib/i18n';
 
 import type { CardSize } from '@/data/hero-collage-data';
 import { heroSets, pickHeroSet } from '@/data/hero-sets';
 
 type FeedType = 'feelgood' | 'local' | 'global';
+
+/**
+ * "surf report <spot>" intent (Luis, 2026-12-28): spoken or typed
+ * queries starting with "surf report" route to the swell forecaster
+ * for that spot instead of video search. Returns the spot (possibly
+ * empty), or null when the query isn't a surf-report intent.
+ */
+function parseSurfReportIntent(query: string): string | null {
+  const match = query
+    .trim()
+    .match(/^(?:surf\s+reports?|rapport(?:\s+de)?\s+surf|m[ée]t[ée]o\s+surf|informe(?:\s+de)?\s+surf|relat[óo]rio(?:\s+de)?\s+surf|surfbericht|bollettino\s+surf|surfrapport)\b[\s:,\-]*(?:for\s+|at\s+|in\s+|pour\s+|à\s+|para\s+|per\s+|für\s+|voor\s+)?(.*)$/i);
+  return match ? match[1].trim() : null;
+}
 import { shuffleArray, generateCollageLayout } from '@/lib/surf-map/image-utils';
 
 export default function HomePage() {
+  const { t } = useLanguage();
+  const router = useRouter();
   const [activeFeed, setActiveFeed] = useState<FeedType>('local');
   const [scrollY, setScrollY] = useState(0);
   const [layout, setLayout] = useState(generateCollageLayout());
   const [isHovered, setIsHovered] = useState<number | null>(null);
   
+  const heroRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLElement>(null);
+  const directoryRef = useRef<HTMLElement>(null);
   const feedRef = useRef<HTMLElement>(null);
   
   // Instant paint: pre-cached local WebP sets, rotated between visits.
@@ -41,6 +67,67 @@ export default function HomePage() {
     size: 'square' as CardSize,
   }));
 
+
+  // Homepage video search — same /api/feed door (?q=), results replace
+  // the feed tabs in the same mosaic grid while a query is active.
+  const [searchInput, setSearchInput] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
+  const [searchItems, setSearchItems] = useState<FeedItem[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  // Submit a query (Enter or voice final): "surf report <spot>" routes
+  // to the forecaster; anything else is a video search.
+  const submitQuery = useCallback((raw: string) => {
+    const q = raw.trim();
+    if (!q) return;
+    const spot = parseSurfReportIntent(q);
+    if (spot !== null) {
+      router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+      return;
+    }
+    setActiveQuery(q);
+  }, [router]);
+
+  // Debounced search-as-you-type (Enter submits immediately via form).
+  // Paused while voice is listening (interim transcript fills the box)
+  // and for surf-report intent (Enter/mic-final routes to forecaster).
+  useEffect(() => {
+    const q = searchInput.trim();
+    if (!q) { setActiveQuery(''); return; }
+    if (q.length < 3 || voiceListening) return;
+    if (parseSurfReportIntent(q) !== null) return;
+    const t = setTimeout(() => setActiveQuery(q), 700);
+    return () => clearTimeout(t);
+  }, [searchInput, voiceListening]);
+
+  useEffect(() => {
+    if (!activeQuery) { setSearchItems([]); setSearchError(null); return; }
+    let cancelled = false;
+    setSearchLoading(true);
+    setSearchError(null);
+    fetch(`/api/feed?q=${encodeURIComponent(activeQuery)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`API responded with ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setSearchItems(Array.isArray(data.items) ? data.items : []);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setSearchError(e instanceof Error ? e.message : 'Search failed');
+        setSearchItems([]);
+      })
+      .finally(() => { if (!cancelled) setSearchLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeQuery]);
+
+  const clearSearch = () => { setSearchInput(''); setActiveQuery(''); };
+
   const titleOffset = scrollY * 0.3;
   const collageOffset = scrollY * 0.15;
   
@@ -50,7 +137,7 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════════════════
           HERO — Dense Overlapping Collage (20 slots, full coverage)
           ═══════════════════════════════════════════════════════════════ */}
-      <section className="relative h-screen overflow-hidden bg-black snap-start">
+      <section ref={heroRef} id="hero-section" className="relative h-screen overflow-hidden bg-black snap-start">
         
         {/* Base background gradient layer */}
         <div className="absolute inset-0 z-0 bg-gradient-to-br from-gray-900 via-black to-gray-800" />
@@ -132,7 +219,7 @@ export default function HomePage() {
               className="text-base md:text-lg lg:text-xl text-white/90 max-w-md mx-auto mb-6 text-center px-8 md:px-12 font-medium drop-shadow-lg"
               style={{ transform: `translateY(${titleOffset * 0.7}px)` }}
             >
-              Surfing is one of the magical treasures this world has to offer. Dive in and be a part of it.
+              {t('home.tagline')}
             </p>
           </div>
           
@@ -144,7 +231,7 @@ export default function HomePage() {
             className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 group flex flex-col items-center gap-3 text-white/40 hover:text-white/70 transition-colors"
           >
             <span className="text-xs tracking-wider text-white/80 font-medium drop-shadow-lg transition-colors">
-              Scroll down to explore the Guadeloupe surf scene
+              {t('home.scrollCue')}
             </span>
             <svg
               className="h-8 w-8 text-white/40 group-hover:text-white/70 animate-bounce transition-colors"
@@ -174,32 +261,26 @@ export default function HomePage() {
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/30 backdrop-blur-sm border border-white/10">
             <MapPin className="h-3 w-3 text-cyan-400" />
-            <span className="text-[10px] uppercase tracking-widest text-white/70 font-medium">Explore Guadeloupe</span>
+            <span className="text-[10px] uppercase tracking-widest text-white/70 font-medium">{t('home.exploreMap')}</span>
           </div>
         </div>
         
-        {/* Scroll-down arrow to feeds */}
-        <button 
-          onClick={() => {
-            feedRef.current?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 group flex flex-col items-center gap-2 text-white/30 hover:text-white/60 transition-colors"
+        {/* Bottom storytelling pill (Luis, 2026-12-29, options 1+2):
+            cooperative gestures + first-touch hint handle map escape, so
+            no top chevron; this pill stays as the doorway into the
+            directory. 30% opaque / 70% see-through, clear of Safari's
+            bottom bar. z above Leaflet panes/controls (≤1100), below
+            header (1200) and modals. */}
+        <button
+          onClick={() => directoryRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          aria-label={t('home.placesPullAria')}
+          style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.5rem)' }}
+          className="absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/30 py-2 pl-4 pr-3 text-white shadow-md backdrop-blur-[2px] transition-colors hover:bg-black/50"
         >
-          <span className="text-[10px] tracking-wider text-white/50 font-medium drop-shadow-lg">
-            Discover content
+          <span className="text-[11px] font-medium tracking-wider [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+            {t('home.placesPull')}
           </span>
-          <svg
-            className="h-6 w-6 text-white/30 group-hover:text-white/60 animate-bounce transition-colors"
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <ChevronDown className="h-5 w-5 animate-bounce drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" />
         </button>
 
         <div className="h-full w-full pt-0">
@@ -208,12 +289,48 @@ export default function HomePage() {
       </section>
       
       {/* ═══════════════════════════════════════════════════════════════
+          DIRECTORY — after the map, before the feed (Luis, 2026-12-29):
+          hero images → map → directory → socials/feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section ref={directoryRef} id="directory-section" className="bg-background px-4 py-14 snap-start md:px-8 lg:px-12">
+        <HomeDirectorySection />
+      </section>
+      
+      {/* ═══════════════════════════════════════════════════════════════
+          SURF GUIDE TEASER — after directory, before feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="guide-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
+        <HomeGuideTeaser />
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          SURF REPORTS — after guide, before forum (Luis, 2026-12-29):
+          hero → map → directory → guide → surf reports → forum → feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="surf-reports-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
+        <HomeSurfReports />
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          FORUM TEASER — after surf reports, before the feed
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="forum-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
+        <HomeForumTeaser />
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════
           SEARCH + TOGGLE
           ═══════════════════════════════════════════════════════════════ */}
       <section ref={feedRef} id="feed-section" className="py-8 px-4 md:px-8 lg:px-12 bg-background snap-start">
         <div className="max-w-6xl mx-auto space-y-5">
           {/* Search bar */}
-          <div className="relative">
+          <form
+            className="relative"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitQuery(searchInput);
+            }}
+          >
             <svg
               className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60"
               xmlns="http://www.w3.org/2000/svg"
@@ -229,12 +346,46 @@ export default function HomePage() {
             </svg>
             <input
               type="text"
-              placeholder="Search surf videos..."
-              className="w-full h-12 pl-11 pr-4 rounded-2xl bg-muted/60 border-0 outline-none text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={voiceListening ? t('search.listening') : t('search.placeholder')}
+              aria-label={t('search.aria')}
+              className="w-full h-12 pl-11 pr-24 rounded-2xl bg-muted/60 border-0 outline-none text-sm text-foreground placeholder:text-muted-foreground/60 transition-all focus:bg-muted/80 focus:ring-2 focus:ring-teal-400/50 focus:ring-inset"
             />
-          </div>
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {searchLoading && (
+                <Loader2 className="h-4 w-4 text-muted-foreground/60 animate-spin" />
+              )}
+              {!searchLoading && searchInput && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label={t('search.clear')}
+                  className="p-1.5 rounded-full text-muted-foreground/70 hover:text-foreground transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              <VoiceSearchButton
+                onTranscript={(text) => { setSearchInput(text); setVoiceError(null); }}
+                onFinalTranscript={(text) => { setSearchInput(text); submitQuery(text); }}
+                onListeningChange={setVoiceListening}
+                onError={setVoiceError}
+              />
+            </div>
+          </form>
+          {voiceError ? (
+            <p className="text-xs text-red-500/90 px-1" role="alert">{voiceError}</p>
+          ) : parseSurfReportIntent(searchInput) !== null ? (
+            <p className="text-xs text-muted-foreground px-1">
+              {parseSurfReportIntent(searchInput)
+                ? t('search.pressEnterReportFor', { spot: parseSurfReportIntent(searchInput) ?? '' })
+                : t('search.pressEnterReport')}
+            </p>
+          ) : null}
 
-          {/* Feed toggle pills */}
+          {/* Feed toggle pills (hidden while search results are showing) */}
+          {!activeQuery && (
           <div className="flex items-center justify-center relative px-3 py-1.5 rounded-full bg-white/10 dark:bg-black/20 backdrop-blur-md border border-white/15 dark:border-white/8">
             
             <div 
@@ -258,12 +409,13 @@ export default function HomePage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {feed === 'feelgood' && 'Feel Good'}
-                {feed === 'local' && 'Local'}
-                {feed === 'global' && 'Global'}
+                {feed === 'feelgood' && t('feed.feelGood')}
+                {feed === 'local' && t('feed.local')}
+                {feed === 'global' && t('feed.global')}
               </button>
             ))}
           </div>
+          )}
         </div>
       </section>
       
@@ -272,14 +424,49 @@ export default function HomePage() {
           ═══════════════════════════════════════════════════════════════ */}
       <section className="min-h-screen pb-20 px-4 md:px-8 lg:px-12 bg-background snap-start">
         <div className="max-w-6xl mx-auto">
-          {activeFeed === 'feelgood' && <GoodVibesFeed />}
-          {activeFeed === 'local' && <GuadeloupeFeed />}
-          {activeFeed === 'global' && <GlobalSurfFeed />}
+          {activeQuery ? (
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm text-muted-foreground">
+                  {searchLoading
+                    ? t('search.searchingFor', { q: activeQuery })
+                    : t('search.resultsFor', { count: searchItems.length, q: activeQuery })}
+                </h2>
+                <button
+                  onClick={clearSearch}
+                  className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
+                >
+                  <X className="h-3.5 w-3.5" /> {t('search.clear')}
+                </button>
+              </div>
+              {searchLoading ? (
+                <div className="flex items-center justify-center gap-2 py-20 text-muted-foreground text-sm">
+                  <Loader2 className="h-5 w-5 animate-spin" /> {t('search.searchingVideos')}
+                </div>
+              ) : searchError ? (
+                <p className="text-center py-20 text-sm text-muted-foreground">
+                  {t('search.error', { error: searchError })}
+                </p>
+              ) : searchItems.length === 0 ? (
+                <p className="text-center py-20 text-sm text-muted-foreground">
+                  {t('search.noResults', { q: activeQuery })}
+                </p>
+              ) : (
+                <MosaicFeedGrid items={searchItems} groupByDate={false} />
+              )}
+            </div>
+          ) : (
+            <>
+              {activeFeed === 'feelgood' && <GoodVibesFeed />}
+              {activeFeed === 'local' && <GuadeloupeFeed />}
+              {activeFeed === 'global' && <GlobalSurfFeed />}
+            </>
+          )}
         </div>
         
         <div className="mt-10 text-center">
           <p className="text-xs text-muted-foreground opacity-40">
-            Curated daily • More coming soon
+            {t('feed.curated')}
           </p>
         </div>
       </section>

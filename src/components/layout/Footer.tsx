@@ -1,4 +1,5 @@
 import { Waves } from 'lucide-react';
+import { LanguageToggle, T } from '@/lib/i18n';
 
 export function Footer() {
   return (
@@ -11,8 +12,9 @@ export function Footer() {
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          built for the love of waves
+          <T k="footer.tagline" />
         </p>
+        <LanguageToggle className="text-muted-foreground" dropUp />
       </div>
     </footer>
   );

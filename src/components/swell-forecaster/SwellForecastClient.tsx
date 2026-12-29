@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,16 +71,15 @@ export default function SwellForecastClient({
     setLocation(sharedLocation || '');
   }, [sharedForecast, sharedLocation]);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!location.trim()) return;
-    
+  const runSearch = useCallback(async (searchLocation: string) => {
+    if (!searchLocation.trim()) return;
+
     setIsLoading(true);
     setSearchError(null);
     try {
-      const result = await fetchSwellForecastAction({ 
-        location, 
-        preferredForecastType: 'auto' 
+      const result = await fetchSwellForecastAction({
+        location: searchLocation,
+        preferredForecastType: 'auto'
       });
       if (result.error) {
         // Surface it — previously this only hit the console and the
@@ -101,14 +100,32 @@ export default function SwellForecastClient({
         
         setForecast(result.data);
         setSearchDateTime(formattedDateTime);
-        onForecastChange?.(result.data, location);
+        onForecastChange?.(result.data, searchLocation);
       }
     } catch (error) {
       setSearchError('Something went wrong fetching the forecast. Try again in a moment.');
     } finally {
       setIsLoading(false);
     }
+  }, [onForecastChange]);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runSearch(location);
   };
+
+  // "surf report <spot>" intent from homepage search/voice routes here
+  // as /swell-forecaster?spot=Le%20Moule — prefill and auto-run once.
+  // Spot matching downstream is accent-insensitive (fixed 2026-12-28).
+  const autoSearchedSpotRef = useRef<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const spot = params.get('spot') || params.get('q') || params.get('location');
+    if (!spot || autoSearchedSpotRef.current === spot) return;
+    autoSearchedSpotRef.current = spot;
+    setLocation(spot);
+    void runSearch(spot);
+  }, [runSearch]);
 
   // Helper function to get weather icon
   const getWeatherIcon = (weatherSummary: string) => {

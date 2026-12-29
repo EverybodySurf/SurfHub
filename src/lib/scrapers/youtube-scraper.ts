@@ -10,18 +10,18 @@
 
 import type { YouTubeVideo, ScrapeResult } from './types';
 
-export async function scrapeYouTube(query: string = 'surf waves 2024', maxResults: number = 30): Promise<ScrapeResult<YouTubeVideo>> {
+export async function scrapeYouTube(query: string = 'surf waves 2024', maxResults: number = 30, order: 'date' | 'relevance' = 'date'): Promise<ScrapeResult<YouTubeVideo>> {
   const scrapedAt = new Date().toISOString();
 
   // Official API only — headless browser scraping cannot run on Vercel
   // serverless and was removed in the 2026-12 cleanup.
-  return scrapeYouTubeAPI(query, maxResults, scrapedAt);
+  return scrapeYouTubeAPI(query, maxResults, scrapedAt, order);
 }
 
 /**
  * YouTube Data API v3 — pure HTTP, no browser needed
  */
-async function scrapeYouTubeAPI(query: string, maxResults: number, scrapedAt: string): Promise<ScrapeResult<YouTubeVideo>> {
+async function scrapeYouTubeAPI(query: string, maxResults: number, scrapedAt: string, order: 'date' | 'relevance' = 'date'): Promise<ScrapeResult<YouTubeVideo>> {
   const API_KEY = process.env.YOUTUBE_API_KEY;
 
   if (!API_KEY) {
@@ -30,7 +30,7 @@ async function scrapeYouTubeAPI(query: string, maxResults: number, scrapedAt: st
   }
 
   try {
-    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&type=video&maxResults=${maxResults}&order=date&key=${API_KEY}`;
+    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&type=video&maxResults=${maxResults}&order=${order}&key=${API_KEY}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     const response = await fetch(url, { signal: controller.signal });
