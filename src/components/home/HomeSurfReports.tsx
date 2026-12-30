@@ -13,6 +13,7 @@ import { ArrowRight, Mic, Search, Waves } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
 import { directoryEntries, normalize } from '@/lib/directory';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
+import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
 
 /**
  * Spot search right in the reports section (Luis, 2026-12-29): type
@@ -47,6 +48,7 @@ export function HomeSurfReports() {
   const [spotQuery, setSpotQuery] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [status, setStatus] = useState<ReportStatusState | null>(null);
 
   const spotNames = useMemo(
     () =>
@@ -64,10 +66,15 @@ export function HomeSurfReports() {
       .slice(0, 6);
   }, [spotQuery, spotNames]);
 
-  const goToSpot = (raw: string) => {
+  const goToSpot = (raw: string, heard?: string) => {
     const spot = parseReportSpot(raw);
     setSuggestOpen(false);
-    router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+    // Feedback node first, then navigate — the first seconds must
+    // never look dead (Luis, 2026-12-30).
+    setStatus({ phase: 'loading', spot: spot || raw.trim(), query: heard });
+    setTimeout(() => {
+      router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+    }, 650);
   };
   const ref = useRef<HTMLDivElement>(null);
   const [reports, setReports] = useState<Report[] | null>(null);
@@ -141,7 +148,8 @@ export function HomeSurfReports() {
               setSpotQuery(text);
               setSuggestOpen(false);
             }}
-            onFinalTranscript={(text) => goToSpot(text)}
+            onFinalTranscript={(text) => goToSpot(text, text)}
+            onListeningChange={(l) => setStatus((prev) => l ? { phase: 'listening' } : prev?.phase === 'listening' ? null : prev)}
             onError={setVoiceError}
           />
           <button
@@ -167,6 +175,7 @@ export function HomeSurfReports() {
             ))}
           </ul>
         )}
+        <ReportStatus status={status} />
         {voiceError && <p className="mt-2 text-sm text-red-500">{voiceError}</p>}
       </form>
 

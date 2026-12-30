@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { Waves, Coffee, UtensilsCrossed, ShoppingBag, LifeBuoy, BedDouble, ShoppingCart, Fuel, SquareParking, MapPin } from 'lucide-react';
 import { categoryGradient, type DirectoryCategory, type DirectoryEntry } from '@/lib/directory';
 import { T, type I18nKey } from '@/lib/i18n';
+import { LocalizedStory } from './Localized';
 
 const icons: Record<DirectoryCategory, typeof Waves> = {
   'surf-spot': Waves, cafe: Coffee, restaurant: UtensilsCrossed,
@@ -45,7 +46,7 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
           </p>
         </div>
       </div>
-      <p className="line-clamp-3 p-3 text-sm leading-snug text-muted-foreground">{entry.story}</p>
+      <LocalizedStory entry={entry} className="line-clamp-3 p-3 text-sm leading-snug text-muted-foreground" />
     </Link>
   );
 }

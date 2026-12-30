@@ -1,0 +1,29 @@
+{
+  "background_color": "#0b1220",
+  "description": "Surf spots, amenities map, guide, reports, forum and feed for Guadeloupe \u2014 works offline.",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/icon",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "name": "SurfHub Guadeloupe",
+  "scope": "/",
+  "short_name": "SurfHub",
+  "start_url": "/",
+  "theme_color": "#0b1220"
+}

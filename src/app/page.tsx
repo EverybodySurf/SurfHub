@@ -11,6 +11,7 @@ import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
 import { MapPin, X, Loader2, ChevronDown } from 'lucide-react';
 import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
+import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
 import { HomeDirectorySection } from '@/components/directory/HomeDirectorySection';
 import { HomeGuideTeaser } from '@/components/guide/HomeGuideTeaser';
 import { HomeSurfReports } from '@/components/home/HomeSurfReports';
@@ -47,7 +48,7 @@ export default function HomePage() {
   
   const heroRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLElement>(null);
-  const directoryRef = useRef<HTMLElement>(null);
+  const guideRef = useRef<HTMLElement>(null);
   const feedRef = useRef<HTMLElement>(null);
   
   // Instant paint: pre-cached local WebP sets, rotated between visits.
@@ -77,6 +78,8 @@ export default function HomePage() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [reportStatus, setReportStatus] = useState<ReportStatusState | null>(null);
+  const [mapOverlayOpen, setMapOverlayOpen] = useState(false);
 
   // Submit a query (Enter or voice final): "surf report <spot>" routes
   // to the forecaster; anything else is a video search.
@@ -85,7 +88,11 @@ export default function HomePage() {
     if (!q) return;
     const spot = parseSurfReportIntent(q);
     if (spot !== null) {
-      router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+      // Feedback node before navigating (Luis, 2026-12-30).
+      setReportStatus({ phase: 'loading', spot: spot || q, query: q });
+      setTimeout(() => {
+        router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+      }, 650);
       return;
     }
     setActiveQuery(q);
@@ -268,44 +275,39 @@ export default function HomePage() {
         {/* Bottom storytelling pill (Luis, 2026-12-29, options 1+2):
             cooperative gestures + first-touch hint handle map escape, so
             no top chevron; this pill stays as the doorway into the
-            directory. 30% opaque / 70% see-through, clear of Safari's
+            surf guide (directory last, Luis 2026-12-29). 30% opaque / 70% see-through, clear of Safari's
             bottom bar. z above Leaflet panes/controls (≤1100), below
             header (1200) and modals. */}
         <button
-          onClick={() => directoryRef.current?.scrollIntoView({ behavior: 'smooth' })}
-          aria-label={t('home.placesPullAria')}
+          onClick={() => guideRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          aria-label={t('guide.teaserTitle')}
           style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.5rem)' }}
-          className="absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/30 py-2 pl-4 pr-3 text-white shadow-md backdrop-blur-[2px] transition-colors hover:bg-black/50"
+          className={`absolute left-1/2 z-[1120] flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-black/30 py-2 pl-4 pr-3 text-white shadow-md backdrop-blur-[2px] transition-all duration-300 hover:bg-black/50 ${mapOverlayOpen ? 'pointer-events-none translate-y-2 opacity-0' : 'opacity-100'}`}
+          aria-hidden={mapOverlayOpen}
+          tabIndex={mapOverlayOpen ? -1 : 0}
         >
           <span className="text-[11px] font-medium tracking-wider [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-            {t('home.placesPull')}
+            {t('guide.teaserTitle')}
           </span>
           <ChevronDown className="h-5 w-5 animate-bounce drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" />
         </button>
 
         <div className="h-full w-full pt-0">
-          <SurfMapSection />
+          <SurfMapSection onOverlayOpenChange={setMapOverlayOpen} />
         </div>
       </section>
       
       {/* ═══════════════════════════════════════════════════════════════
-          DIRECTORY — after the map, before the feed (Luis, 2026-12-29):
-          hero images → map → directory → socials/feed
+          SURF GUIDE TEASER — after the map, above directory
+          (Luis, 2026-12-29): hero → map → guide → directory → …
           ═══════════════════════════════════════════════════════════════ */}
-      <section ref={directoryRef} id="directory-section" className="bg-background px-4 py-14 snap-start md:px-8 lg:px-12">
-        <HomeDirectorySection />
-      </section>
-      
-      {/* ═══════════════════════════════════════════════════════════════
-          SURF GUIDE TEASER — after directory, before feed
-          ═══════════════════════════════════════════════════════════════ */}
-      <section id="guide-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
+      <section ref={guideRef} id="guide-section" className="bg-background px-4 py-14 snap-start md:px-8 lg:px-12">
         <HomeGuideTeaser />
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════
           SURF REPORTS — after guide, before forum (Luis, 2026-12-29):
-          hero → map → directory → guide → surf reports → forum → feed
+          hero → map → guide → surf reports → forum → feed → directory last
           ═══════════════════════════════════════════════════════════════ */}
       <section id="surf-reports-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
         <HomeSurfReports />
@@ -369,11 +371,12 @@ export default function HomePage() {
               <VoiceSearchButton
                 onTranscript={(text) => { setSearchInput(text); setVoiceError(null); }}
                 onFinalTranscript={(text) => { setSearchInput(text); submitQuery(text); }}
-                onListeningChange={setVoiceListening}
+                onListeningChange={(l) => { setVoiceListening(l); setReportStatus((prev) => l ? { phase: 'listening' } : prev?.phase === 'listening' ? null : prev); }}
                 onError={setVoiceError}
               />
             </div>
           </form>
+          <ReportStatus status={reportStatus} />
           {voiceError ? (
             <p className="text-xs text-red-500/90 px-1" role="alert">{voiceError}</p>
           ) : parseSurfReportIntent(searchInput) !== null ? (
@@ -469,6 +472,16 @@ export default function HomePage() {
             {t('feed.curated')}
           </p>
         </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          DIRECTORY — LAST (Luis, 2026-12-29): the map already is the
+          directory; this section is the marketing double-down for
+          companies after the site has shown its value.
+          hero → map → guide → surf reports → forum → feed → directory
+          ═══════════════════════════════════════════════════════════════ */}
+      <section id="directory-section" className="bg-background px-4 py-14 snap-start md:px-8 lg:px-12">
+        <HomeDirectorySection />
       </section>
     </div>
   );

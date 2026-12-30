@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { SurfSpot, guadeloupeSurfSpots } from '@/data/surf-spots-guadeloupe';
 import { Amenity, guadeloupeAmenities } from '@/data/amenities-guadeloupe';
-import { Search, X, SlidersHorizontal } from 'lucide-react';
+import { Search, X, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { amenityTypeLabels, amenityFilterIcons } from './map-constants';
 import { SpotDetailCard } from './SpotDetailCard';
@@ -23,7 +23,11 @@ const UnifiedMap = dynamic(() => import('@/components/surf-map/UnifiedMap'), {
 
 type ViewMode = 'all' | 'spots' | 'amenities';
 
-export default function SurfMapSection() {
+export default function SurfMapSection({ onOverlayOpenChange }: {
+  /** Lets the homepage fade the "Places that pull you in" pill out
+      while the filter sheet / detail panel is open (Luis, 2026-12-29). */
+  onOverlayOpenChange?: (open: boolean) => void;
+} = {}) {
   const [mounted, setMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('all');
@@ -33,10 +37,23 @@ export default function SurfMapSection() {
   const [sidebarTab, setSidebarTab] = useState<'spots' | 'amenities'>('spots');
   const [menuOpen, setMenuOpen] = useState(false);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const sheetStartY = useRef(0);
-  const [sheetOffset, setSheetOffset] = useState(0);
 
   useEffect(() => { setMounted(true); }, []);
+
+  const overlayOpen = menuOpen || !!selectedSpot || !!selectedAmenity;
+  useEffect(() => { onOverlayOpenChange?.(overlayOpen); }, [overlayOpen, onOverlayOpenChange]);
+
+  // Escape closes filter sheet / detail panel
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      setSelectedSpot(null);
+      setSelectedAmenity(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const spots = guadeloupeSurfSpots;
   const amenities = guadeloupeAmenities;
@@ -106,8 +123,6 @@ export default function SurfMapSection() {
         viewMode={viewMode} onViewModeChange={(m: ViewMode) => { setViewMode(m); clearSelection(); }}
         selectedTypes={selectedTypes} onTypesChange={setSelectedTypes}
         amenityTypes={amenityTypes}
-        sheetOffset={sheetOffset} setSheetOffset={setSheetOffset}
-        sheetStartY={sheetStartY}
         onClose={() => setMenuOpen(false)}
         onClearAll={clearAllFilters}
       />}
@@ -115,8 +130,15 @@ export default function SurfMapSection() {
       {/* Map + Details */}
       <main className="flex-1 flex overflow-hidden">
         <div className="flex-1 relative">
-          {/* FAB — anchored to map container bottom-right, like zoom buttons */}
-          <div className="absolute bottom-24 sm:bottom-16 right-4 z-[1050] flex flex-row items-center gap-3">
+          {/* FAB — anchored to map container bottom-right, like zoom buttons.
+              Hidden while the sheet is open (Luis, 2026-12-29): the sheet's
+              chevron is the collapse affordance, no big blue X competing.
+              When collapsed it returns as the obvious way back in, with a
+              badge when filters are active. */}
+          <div className={cn(
+            'absolute bottom-24 sm:bottom-16 right-4 z-[1050] flex flex-row items-center gap-3 transition-all duration-300',
+            menuOpen ? 'pointer-events-none translate-y-3 opacity-0' : 'translate-y-0 opacity-100',
+          )}>
             {hasActiveFilters && (
               <button onClick={clearAllFilters}
                 className="bg-gradient-to-br from-pink-500 to-purple-600 text-white text-xs font-medium px-3 py-1.5 rounded-full shadow-lg hover:from-pink-600 hover:to-purple-700 transition-all active:scale-95"
@@ -124,10 +146,13 @@ export default function SurfMapSection() {
                 Clear filters
               </button>
             )}
-            <button onClick={() => setMenuOpen(!menuOpen)}
-              className="h-14 w-14 rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 text-white shadow-xl flex items-center justify-center active:scale-95 transition-all shrink-0"
+            <button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-label="Open map filters"
+              className="relative h-14 w-14 rounded-full bg-gradient-to-br from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600 text-white shadow-xl flex items-center justify-center active:scale-95 transition-all shrink-0"
             >
-              {menuOpen ? <X className="h-6 w-6" /> : <SlidersHorizontal className="h-6 w-6" />}
+              <SlidersHorizontal className="h-6 w-6" />
+              {hasActiveFilters && (
+                <span aria-hidden className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-background bg-pink-500" />
+              )}
             </button>
           </div>
           {mounted ? (
@@ -148,13 +173,13 @@ export default function SurfMapSection() {
 
         {/* Detail backdrop */}
         {(selectedSpot || selectedAmenity) && (
-          <div className="fixed inset-0 top-0 z-[1050] bg-black/20 backdrop-blur-[1px]" onClick={clearSelection} />
+          <div className="fixed inset-0 top-0 z-[1130] bg-black/20 backdrop-blur-[1px]" onClick={clearSelection} />
         )}
 
         {/* Detail panel */}
         <aside className={cn(
-          'fixed right-0 top-16 bottom-0 z-[1060] w-full sm:w-96 bg-card/95 backdrop-blur-lg border-l border-border shadow-2xl overflow-y-auto transition-transform duration-300',
-          selectedSpot || selectedAmenity ? 'translate-x-0' : 'translate-x-full',
+          'fixed right-0 top-16 bottom-0 z-[1140] w-full sm:w-96 bg-card/95 backdrop-blur-lg border-l border-border shadow-2xl overflow-y-auto transition-transform duration-300',
+          selectedSpot || selectedAmenity ? 'translate-x-0' : 'translate-x-full pointer-events-none',
         )}>
           {selectedSpot && (
             <SpotDetailCard spot={selectedSpot} amenities={amenities} onAmenitySelect={handleAmenitySelect} onClose={clearSelection} />
@@ -185,9 +210,6 @@ interface FilterSheetProps {
   selectedTypes: Set<string>;
   onTypesChange: (t: Set<string>) => void;
   amenityTypes: string[];
-  sheetOffset: number;
-  setSheetOffset: (n: number) => void;
-  sheetStartY: React.MutableRefObject<number>;
   onClose: () => void;
   onClearAll: () => void;
 }
@@ -197,34 +219,111 @@ function FilterSheet({
   viewMode, onViewModeChange,
   selectedTypes, onTypesChange,
   amenityTypes,
-  sheetOffset, setSheetOffset,
-  sheetStartY, onClose, onClearAll,
+  onClose, onClearAll,
 }: FilterSheetProps) {
+  // Smooth drag (Luis, 2026-12-29): transform-only, written straight to
+  // the DOM node inside rAF — no React state per move, so no re-render
+  // or layout thrash. No transition while dragging; on release, snap by
+  // velocity/distance with a spring-ish ease. Collapse methods
+  // (Luis, 2026-12-29): click-off backdrop, chevron click, drag-down
+  // flick — chevron means collapse, filters stay on; no X/cancel.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number; offset: number; raf: number; active: boolean }>(
+    { startY: 0, lastY: 0, lastT: 0, velocity: 0, offset: 0, raf: 0, active: false },
+  );
+  const closing = useRef(false);
+
+  const animateTo = (target: string, ms: number, ease: string, done?: () => void) => {
+    const el = sheetRef.current;
+    if (!el) { done?.(); return; }
+    el.style.transition = `transform ${ms}ms ${ease}`;
+    el.style.transform = target;
+    if (done) window.setTimeout(done, ms);
+  };
+
+  const collapse = () => {
+    if (closing.current) return;
+    closing.current = true;
+    navigator.vibrate?.(10);
+    animateTo('translateY(105%)', 280, 'cubic-bezier(0.32, 0.72, 0, 1)', onClose);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (closing.current) return;
+    const d = drag.current;
+    d.active = true;
+    d.startY = d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    d.velocity = 0;
+    d.offset = 0;
+    const el = sheetRef.current;
+    if (el) el.style.transition = 'none';
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d.active || closing.current) return;
+    const dt = e.timeStamp - d.lastT;
+    if (dt > 0) d.velocity = (e.clientY - d.lastY) / dt; // px/ms
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    d.offset = Math.max(0, e.clientY - d.startY);
+    if (!d.raf) {
+      d.raf = requestAnimationFrame(() => {
+        d.raf = 0;
+        const el = sheetRef.current;
+        if (el && d.active) el.style.transform = `translate3d(0, ${d.offset}px, 0)`;
+      });
+    }
+  };
+
+  const onPointerUp = () => {
+    const d = drag.current;
+    if (!d.active) return;
+    d.active = false;
+    if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
+    // Flick down or drag past threshold → collapse; else spring back.
+    if (d.velocity > 0.5 || d.offset > 90) collapse();
+    else animateTo('translate3d(0, 0, 0)', 380, 'cubic-bezier(0.22, 1.4, 0.36, 1)');
+    d.offset = 0;
+    d.velocity = 0;
+  };
+
   return (
-    <div className="fixed inset-0 z-[1100] bg-black/40 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[1130] bg-black/40 backdrop-blur-sm" onClick={collapse}>
       <div
+        ref={sheetRef}
         className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl p-5 pb-8 max-h-[70vh] overflow-y-auto"
-        style={{
-          overscrollBehavior: 'contain',
-          transition: 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)',
-          ...(sheetOffset > 0 ? { transform: `translateY(${sheetOffset}px)` } : {}),
-        }}
+        style={{ overscrollBehavior: 'contain', willChange: 'transform' }}
         onClick={(e) => e.stopPropagation()}
-        onTouchStart={(e) => { sheetStartY.current = e.touches[0].clientY; }}
-        onTouchMove={(e) => {
-          const dy = e.touches[0].clientY - sheetStartY.current;
-          if (dy > 0) { e.preventDefault(); setSheetOffset(dy); }
-        }}
-        onTouchEnd={() => {
-          if (sheetOffset > 80) { navigator.vibrate?.(10); onClose(); }
-          setSheetOffset(0);
-        }}
       >
-        <div className="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-4" />
-        <h3 className="text-lg font-bold mb-3 flex items-center gap-2">
-          <SlidersHorizontal className="h-5 w-5 text-cyan-400" />
-          Map Filters
-        </h3>
+        {/* Handle + header: drag zone (touch-action none so the browser
+            never steals the gesture for scrolling) */}
+        <div
+          className="-mx-5 -mt-5 px-5 pt-3 pb-1 cursor-grab active:cursor-grabbing select-none"
+          style={{ touchAction: 'none' }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          <div className="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-3" />
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-lg font-bold flex items-center gap-2">
+              <SlidersHorizontal className="h-5 w-5 text-cyan-400" />
+              Map Filters
+            </h3>
+            <button
+              onClick={collapse}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label="Collapse map filters"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ChevronDown className="h-7 w-7" />
+            </button>
+          </div>
+        </div>
 
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
