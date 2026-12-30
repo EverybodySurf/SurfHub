@@ -111,6 +111,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
       if (!resolution.match && resolution.suggestions.length > 0) {
         setSuggestions({ query: searchLocation, names: resolution.suggestions.map((s) => s.spot.name) });
         setSearchError(null);
+        setVoiceStatus(null);
         return;
       }
     }

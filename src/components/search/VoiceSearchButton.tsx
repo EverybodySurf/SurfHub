@@ -31,6 +31,7 @@ interface SpeechRecognitionLike {
   maxAlternatives: number;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onstart: (() => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
@@ -92,20 +93,35 @@ export function VoiceSearchButton({
     recognition.maxAlternatives = 1;
 
     let finalTranscript = '';
+    let latestTranscript = '';
+    let submitted = false;
+    let hadError = false;
+    const submit = (text: string) => {
+      const clean = text.trim();
+      if (!clean || submitted) return;
+      submitted = true;
+      callbacksRef.current.onFinalTranscript(clean);
+    };
     recognition.onresult = (event) => {
+      // Rebuild from the full result list: Safari/iOS can resend
+      // cumulative results, and appending per-event duplicates words.
+      let finalText = '';
       let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      for (let i = 0; i < event.results.length; i++) {
         const result = event.results[i];
-        if (result.isFinal) finalTranscript += result[0].transcript;
+        if (result.isFinal) finalText += result[0].transcript;
         else interim += result[0].transcript;
       }
+      finalTranscript = finalText;
       const live = `${finalTranscript} ${interim}`.trim();
-      if (live) callbacksRef.current.onTranscript(live);
-      if (finalTranscript.trim()) {
-        callbacksRef.current.onFinalTranscript(finalTranscript.trim());
+      if (live) {
+        latestTranscript = live;
+        callbacksRef.current.onTranscript(live);
       }
+      if (finalTranscript.trim()) submit(finalTranscript);
     };
     recognition.onerror = (event) => {
+      hadError = event.error !== 'aborted';
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         callbacksRef.current.onError?.(
           'Microphone access was denied. Allow mic permission to use voice search, or type instead.'
@@ -116,14 +132,22 @@ export function VoiceSearchButton({
         callbacksRef.current.onError?.('Voice search hit a snag. Typing still works.');
       }
     };
-    recognition.onend = () => setListeningBoth(false);
+    recognition.onstart = () => setListeningBoth(true);
+    recognition.onend = () => {
+      setListeningBoth(false);
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      // iPhone Safari often ends with only an interim transcript and
+      // never flags a result final — submit what was heard instead
+      // of silently doing nothing (Luis, 2026-12-30 reports page).
+      if (!hadError) submit(latestTranscript);
+    };
 
     callbacksRef.current.onError?.(null);
     try {
       recognition.start();
-      setListeningBoth(true);
     } catch {
       setListeningBoth(false);
+      callbacksRef.current.onError?.(t('voice.unsupported'));
     }
   };
 
@@ -131,10 +155,10 @@ export function VoiceSearchButton({
     return (
       <button
         type="button"
-        disabled
+        onClick={() => callbacksRef.current.onError?.(t('voice.unsupported'))}
         title={t('voice.unsupported')}
         aria-label={t('voice.unsupported')}
-        className="p-1.5 rounded-full text-muted-foreground/40 cursor-not-allowed"
+        className="p-1.5 rounded-full text-muted-foreground/40"
       >
         <Mic className="h-[18px] w-[18px]" />
       </button>
@@ -149,7 +173,7 @@ export function VoiceSearchButton({
       aria-label={listening ? t('voice.stop') : t('voice.start')}
       aria-pressed={listening}
       className={cn(
-        'relative p-1.5 rounded-full transition-colors',
+        'relative flex h-9 w-9 items-center justify-center rounded-full transition-colors',
         listening
           ? 'text-white bg-red-500 hover:bg-red-600'
           : 'text-muted-foreground/70 hover:text-foreground'
