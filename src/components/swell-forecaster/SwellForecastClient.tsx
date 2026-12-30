@@ -284,6 +284,14 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
             )}
           </section>
 
+          {/* Search a different spot — right under the hero title so
+              changing spots is one glance away (Luis, 2026-12-30) */}
+          <Card><CardContent className="pt-5">
+            <p className="mb-2 text-sm font-semibold text-card-foreground">{t('reports.searchAnother')}</p>
+            {searchForm}{suggestionChips}
+            {searchError && <p role="alert" className="mt-3 text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">{searchError}</p>}
+          </CardContent></Card>
+
           {/* 2 · Highlights */}
           <section aria-label={t('reports.highlights')}>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">{t('reports.highlights')}</h3>
@@ -299,13 +307,6 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
               ))}
             </div>
           </section>
-
-          {/* Check another spot */}
-          <Card><CardContent className="pt-5">
-            <p className="mb-2 text-sm font-semibold text-card-foreground">{t('reports.searchAnother')}</p>
-            {searchForm}{suggestionChips}
-            {searchError && <p role="alert" className="mt-3 text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">{searchError}</p>}
-          </CardContent></Card>
 
           {/* 3 · Grouped details */}
           {(!activeTab || activeTab === 'current') && (
