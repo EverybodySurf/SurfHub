@@ -137,4 +137,84 @@ export class OpenMeteoMarineService implements MarineDataSource {
       return undefined;
     }
   }
+
+  /**
+   * Extended forecast (Luis, 2026-12-30: extended tab was just the
+   * regular report again). Real Open-Meteo data only: marine hourly
+   * (waves/swell/wind-sea/sea temp, 7 days) + weather hourly (real
+   * 10m wind speed/gusts/direction, air temp, rain chance).
+   */
+  async getExtended(lat: number, lon: number) {
+    const marineParams = [
+      'wave_height', 'wave_direction', 'wave_period',
+      'swell_wave_height', 'swell_wave_direction', 'swell_wave_period',
+      'wind_wave_height', 'sea_surface_temperature',
+    ].join(',');
+    const [marineRes, weatherRes] = await Promise.all([
+      fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=${marineParams}&forecast_days=7&timezone=America%2FGuadeloupe`,
+        { signal: AbortSignal.timeout(10000) }),
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,precipitation_probability&forecast_days=7&timezone=America%2FGuadeloupe`,
+        { signal: AbortSignal.timeout(10000) }).catch(() => null),
+    ]);
+    if (!marineRes.ok) throw new Error(`Open-Meteo marine error: ${marineRes.status}`);
+    const marine = (await marineRes.json()).hourly;
+    const weather = weatherRes?.ok ? (await weatherRes.json()).hourly : null;
+    const at = (arr: any, i: number) =>
+      Array.isArray(arr) && typeof arr[i] === 'number' ? arr[i] : undefined;
+
+    const hourly = (marine.time as string[]).map((time, i) => ({
+      time,
+      waveHeight: at(marine.wave_height, i),
+      wavePeriod: at(marine.wave_period, i),
+      waveDirection: at(marine.wave_direction, i),
+      swellHeight: at(marine.swell_wave_height, i),
+      swellPeriod: at(marine.swell_wave_period, i),
+      swellDirection: at(marine.swell_wave_direction, i),
+      windWaveHeight: at(marine.wind_wave_height, i),
+      seaTemperature: at(marine.sea_surface_temperature, i),
+      windSpeedKmh: weather ? at(weather.wind_speed_10m, i) : undefined,
+      windGustsKmh: weather ? at(weather.wind_gusts_10m, i) : undefined,
+      windDirection: weather ? at(weather.wind_direction_10m, i) : undefined,
+      airTemperature: weather ? at(weather.temperature_2m, i) : undefined,
+      rainChance: weather ? at(weather.precipitation_probability, i) : undefined,
+    }));
+
+    // Daily rollup from daylight hours (06:00-18:00 local).
+    const byDay = new Map<string, typeof hourly>();
+    for (const h of hourly) {
+      const day = h.time.slice(0, 10);
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day)!.push(h);
+    }
+    const avg = (vals: (number | undefined)[]) => {
+      const v = vals.filter((x): x is number => typeof x === 'number');
+      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined;
+    };
+    const max = (vals: (number | undefined)[]) => {
+      const v = vals.filter((x): x is number => typeof x === 'number');
+      return v.length ? Math.max(...v) : undefined;
+    };
+    const daily = [...byDay.entries()].map(([date, hours]) => {
+      const day = hours.filter((h) => {
+        const hh = Number(h.time.slice(11, 13));
+        return hh >= 6 && hh <= 18;
+      });
+      const use = day.length ? day : hours;
+      const midday = use[Math.floor(use.length / 2)];
+      return {
+        date,
+        waveHeightMax: max(use.map((h) => h.waveHeight)),
+        waveHeightAvg: avg(use.map((h) => h.waveHeight)),
+        swellHeight: midday?.swellHeight,
+        swellPeriod: midday?.swellPeriod,
+        swellDirection: midday?.swellDirection,
+        windSpeedMaxKmh: max(use.map((h) => h.windSpeedKmh)),
+        windDirection: midday?.windDirection,
+        seaTemperature: avg(use.map((h) => h.seaTemperature)),
+        airTemperatureMax: max(use.map((h) => h.airTemperature)),
+        rainChanceMax: max(use.map((h) => h.rainChance)),
+      };
+    });
+    return { hourly, daily };
+  }
 }
