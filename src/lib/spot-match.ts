@@ -110,7 +110,10 @@ export function resolveSpot(query: string): SpotResolution {
     .sort((a, b) => b.score - a.score);
 
   const [top, second] = scored;
-  const suggestions = scored.filter((s) => s.score >= 0.5).slice(0, 4);
+  // Below 0.65 the closest spot is a stretch (e.g. Sainte-Anne →
+  // Port de St-François at 0.575): no chips, let the geocoder search
+  // the original location instead of blocking it (CodeRabbit major).
+  const suggestions = scored.filter((s) => s.score >= 0.65).slice(0, 4);
   const margin = top.score - (second?.score ?? 0);
   const confident =
     top.score >= 0.97 || // exact / phonetic-exact

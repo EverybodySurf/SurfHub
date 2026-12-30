@@ -264,7 +264,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
                   <MapPin className="h-7 w-7 shrink-0 text-teal-200" />{spotName}
                 </h2>
                 <p className="mt-1 text-sm text-teal-100/90">
-                  {resolved?.region ? `${resolved.region}, Guadeloupe` : 'Guadeloupe'}
+                  {resolved?.region ? (['Grande-Terre','Basse-Terre'].includes(resolved.region) ? `${resolved.region}, Guadeloupe` : resolved.region) : 'Guadeloupe'}
                   {searchDateTime ? ` · ${t('reports.updated', { time: searchDateTime })}` : ''}
                 </p>
                 {resolved?.corrected && (

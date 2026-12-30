@@ -138,9 +138,6 @@ export function HomeDirectorySection() {
             : t('dir.openFull')}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </Link>
-        <p className="mt-6 text-xs text-muted-foreground/70">
-          {t('dir.keepScrolling')}
-        </p>
       </div>
     </div>
   );

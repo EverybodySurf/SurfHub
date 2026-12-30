@@ -181,7 +181,7 @@ const factValueI18n = (value: string): Localized =>
     for (const [en, map] of Object.entries(factWords)) {
       if (map[lang]) out = out.replaceAll(en, map[lang]!);
     }
-    out = out.replace(/(NNE|NE|SE|NW|SW|N|E|S|W)/g, (m) => compass[m]?.[lang] ?? m);
+    out = out.replace(/\b(NNE|NE|SE|NW|SW|N|E|S|W)\b/g, (m) => compass[m]?.[lang] ?? m);
     return out !== value ? out : undefined;
   });
 
