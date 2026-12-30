@@ -53,6 +53,10 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
 // and enforce a cooldown + auto-retry on instant silent ends.
 let lastSessionEndedAt = 0;
 const COOLDOWN_MS = 900;
+// Server transcription (MediaRecorder -> /api/transcribe) is primary:
+// iOS Safari SpeechRecognition round 2+ registers nothing despite
+// cooldown/retry/remount fixes. If server says unavailable, fall back.
+let serverTranscriptionDown = false;
 
 interface VoiceSearchButtonProps {
   /** Live transcript while speaking (interim + final so far). */
@@ -80,6 +84,9 @@ export function VoiceSearchButton({
   const generationRef = useRef(0);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recordTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const clearTimers = () => {
     if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
@@ -125,9 +132,12 @@ export function VoiceSearchButton({
   };
 
   useEffect(() => {
-    setSupported(getSpeechRecognitionCtor() !== null);
+    setSupported(getSpeechRecognitionCtor() !== null || (typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia));
     return () => {
       generationRef.current += 1;
+      recordTimersRef.current.forEach(clearTimeout);
+      try { recorderRef.current?.stop(); } catch { /* noop */ }
+      streamRef.current?.getTracks().forEach((t) => t.stop());
       if (watchdogRef.current) clearTimeout(watchdogRef.current);
       const rec = recognitionRef.current;
       recognitionRef.current = null;
@@ -140,9 +150,70 @@ export function VoiceSearchButton({
     };
   }, []);
 
-  const toggleListening = () => {
+
+  const stopRecording = () => {
+    recordTimersRef.current.forEach(clearTimeout); recordTimersRef.current = [];
+    try { if (recorderRef.current?.state === 'recording') recorderRef.current.stop(); } catch { /* noop */ }
+  };
+
+  const startRecording = async (): Promise<boolean> => {
+    if (serverTranscriptionDown || typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) return false;
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { callbacksRef.current.onError?.('Microphone access was denied. Allow mic permission to use voice search, or type instead.'); return true; }
+    streamRef.current = stream;
+    const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } });
+    const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    recorderRef.current = recorder;
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      recordTimersRef.current.forEach(clearTimeout); recordTimersRef.current = [];
+      stream.getTracks().forEach((t) => t.stop());
+      if (streamRef.current === stream) streamRef.current = null;
+      recorderRef.current = null;
+      setListening(false); callbacksRef.current.onListeningChange?.(false);
+      const blob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/mp4' });
+      if (blob.size < 1000) { callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again."); return; }
+      try {
+        const form = new FormData(); form.append('audio', blob, 'voice'); form.append('lang', localeFor(lang));
+        const res = await fetch('/api/transcribe', { method: 'POST', body: form });
+        if (res.status === 501) { serverTranscriptionDown = true; callbacksRef.current.onError?.('Voice transcription is not set up yet — tap the mic again to use browser voice, or type instead.'); return; }
+        const json = await res.json().catch(() => null);
+        const text = String(json?.transcript || '').trim();
+        if (!res.ok || !text) { callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again."); return; }
+        callbacksRef.current.onTranscript(text);
+        callbacksRef.current.onFinalTranscript(text);
+      } catch { callbacksRef.current.onError?.('Voice search hit a snag. Typing still works.'); }
+    };
+    setListening(true); callbacksRef.current.onListeningChange?.(true);
+    recorder.start(250);
+    // Auto-stop: 7s max; silence after speech via analyser when available.
+    recordTimersRef.current.push(setTimeout(stopRecording, 7000));
+    try {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new Ctx(); const analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize); let heardSpeech = false; let silentSince = 0;
+      const tick = () => {
+        if (recorder.state !== 'recording') { ctx.close().catch(() => {}); return; }
+        analyser.getByteTimeDomainData(buf);
+        const rms = Math.sqrt(buf.reduce((a, v) => a + (v - 128) ** 2, 0) / buf.length);
+        if (rms > 6) { heardSpeech = true; silentSince = 0; }
+        else if (heardSpeech) { if (!silentSince) silentSince = Date.now(); else if (Date.now() - silentSince > 1100) { stopRecording(); ctx.close().catch(() => {}); return; } }
+        recordTimersRef.current.push(setTimeout(tick, 120));
+      };
+      recordTimersRef.current.push(setTimeout(tick, 400));
+    } catch { /* max-duration stop still applies */ }
+    return true;
+  };
+
+  const toggleListening = async () => {
+    if (recorderRef.current?.state === 'recording') { stopRecording(); return; }
     if (listening || recognitionRef.current) { forceCleanup(); return; }
-    if (!getSpeechRecognitionCtor()) return;
+    callbacksRef.current.onError?.(null);
+    if (await startRecording()) return;
+    if (!getSpeechRecognitionCtor()) { callbacksRef.current.onError?.(t('voice.unsupported')); return; }
     callbacksRef.current.onError?.(null);
     setListening(true);
     callbacksRef.current.onListeningChange?.(true);
