@@ -148,7 +148,7 @@ export function Header() {
             {/* Hamburger menu — works on all screen sizes */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="relative z-20 p-2.5 rounded-lg hover:bg-white/10 transition-colors"
+              className="relative z-20 py-2.5 pl-2.5 pr-1 rounded-lg hover:bg-white/10 transition-colors"
               aria-label={t('nav.menu')}
               aria-expanded={menuOpen}
             >
@@ -159,7 +159,7 @@ export function Header() {
             {/* Hide header button */}
             <button
               onClick={() => { setHeaderHidden(true); setMenuOpen(false); }}
-              className="py-2 pl-1 pr-0.5 rounded-lg hover:bg-white/10 transition-colors opacity-40 hover:opacity-100"
+              className="py-2 pl-0.5 pr-0.5 rounded-lg hover:bg-white/10 transition-colors opacity-40 hover:opacity-100"
               aria-label={t('nav.hideHeader')}
             >
               <svg className={`h-4 w-4 ${textColor}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
