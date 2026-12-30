@@ -72,20 +72,30 @@ export function Header() {
   // Close menu on route change
   useEffect(() => { setMenuOpen(false); }, [pathname]);
 
+  // Escape closes the menu (Luis, 2026-12-29: closing must be obvious)
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   // Solid background only when scrolled — always overlay otherwise
   const isScrolled = scrolled || isAdminRoute;
   // Text: dark on scrollable pages, white on fullscreen pages (like home, surf-map) when not scrolled
   const isFullscreenPage = isHomePage || pathname?.startsWith('/surf-map');
   const textColor = isScrolled || !isFullscreenPage ? 'text-neutral-600 dark:text-neutral-200' : 'text-white';
 
+  // Menu order mirrors the homepage scroll (Luis, 2026-12-29):
+  // Home → Map → Guide → Reports → Forum → Feeds → Directory last.
   const navItems = [
     { href: '/', label: t('nav.home'), icon: Waves },
     { href: '/surf-map', label: t('nav.map'), icon: MapPin },
-    { href: '/#feed-section', label: t('nav.feeds'), icon: LayoutDashboard },
-    { href: '/swell-forecaster', label: t('nav.reports'), icon: BarChart3 },
-    { href: '/directory', label: t('nav.directory'), icon: List },
     { href: '/guide', label: t('nav.guide'), icon: Waves },
+    { href: '/swell-forecaster', label: t('nav.reports'), icon: BarChart3 },
     { href: '/forum', label: t('nav.forum'), icon: Users },
+    { href: '/#feed-section', label: t('nav.feeds'), icon: LayoutDashboard },
+    { href: '/directory', label: t('nav.directory'), icon: List },
     { href: '/marketplace', label: t('nav.marketplace'), icon: ShoppingBag, comingSoon: true },
     ...(session ? [{ href: "/dashboard", label: t('nav.dashboard'), icon: LayoutDashboard }] : []),
     ...(session ? [{ href: "/admin", label: t('nav.admin'), icon: SlidersHorizontal, admin: true }] : []),
@@ -140,6 +150,7 @@ export function Header() {
               onClick={() => setMenuOpen(!menuOpen)}
               className="relative z-20 p-2.5 rounded-lg hover:bg-white/10 transition-colors"
               aria-label={t('nav.menu')}
+              aria-expanded={menuOpen}
             >
               <Menu className={`size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-180 scale-0 opacity-0' : ''}`} />
               <X className={`absolute inset-0 m-auto size-6 duration-200 ${textColor} ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-180 scale-0 opacity-0'}`} />
@@ -159,8 +170,15 @@ export function Header() {
         </div>
 
         {/* Dropdown menu — floating panel on all screens */}
-        <div className={`${menuOpen ? 'block' : 'hidden'} bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl absolute right-4 top-16 w-80 rounded-2xl`}>
-          <div className="px-4 py-6">
+        <div className={`${menuOpen ? 'block' : 'hidden'} bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl absolute right-4 top-16 w-80 max-w-[calc(100vw-2rem)] rounded-2xl`}>
+          <div className="relative px-4 py-6">
+            <button
+              onClick={() => setMenuOpen(false)}
+              aria-label={t('nav.closeMenu')}
+              className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
             <nav className="grid grid-cols-1 gap-1">
               {navItems.map((item) => {
                 const isActive = pathname === item.href;

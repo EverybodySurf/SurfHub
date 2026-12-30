@@ -10,10 +10,12 @@ export class OpenMeteoMarineService implements MarineDataSource {
   readonly name = 'openmeteo';
 
   async getConditions(lat: number, lon: number, locationName: string): Promise<MarineConditions> {
-    // Try tide data via NOAA (Open-Meteo doesn't provide tides)
-    const tideData = await this.getTideData(lat, lon);
+    // Tide (NOAA) and marine (Open-Meteo) fetches are independent — run
+    // them in parallel. Tide is best-effort with a hard deadline (see
+    // getTideData), so a slow NOAA response can no longer hang the whole
+    // forecast (Luis, 2026-12-29).
+    const tidePromise = this.getTideData(lat, lon);
 
-    // Fetch marine data
     const params = [
       'wave_height', 'wave_direction', 'wave_period',
       'wind_wave_height', 'wind_wave_direction', 'wind_wave_period',
@@ -24,7 +26,10 @@ export class OpenMeteoMarineService implements MarineDataSource {
     ].join(',');
 
     const apiUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&current=${params}&timezone=auto`;
-    const response = await fetch(apiUrl);
+    const [response, tideData] = await Promise.all([
+      fetch(apiUrl, { signal: AbortSignal.timeout(10000) }),
+      tidePromise,
+    ]);
 
     if (!response.ok) {
       throw new Error(`Open-Meteo API error: ${response.status}`);
@@ -84,13 +89,19 @@ export class OpenMeteoMarineService implements MarineDataSource {
     };
   }
 
-  /** Fetch tide data from NOAA (available globally near coastlines) */
+  /**
+   * Fetch tide data from NOAA (available globally near coastlines).
+   * Best-effort: one shared 3.5s deadline covers both NOAA calls; on
+   * timeout/error we degrade gracefully to no tide data.
+   */
   private async getTideData(
     lat: number, lon: number
   ): Promise<MarineConditions['tides']> {
+    const signal = AbortSignal.timeout(3500);
     try {
       const stationResponse = await fetch(
-        `https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions&units=metric&lat=${lat}&lon=${lon}&radius=50`
+        `https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions&units=metric&lat=${lat}&lon=${lon}&radius=50`,
+        { signal }
       );
       if (!stationResponse.ok) return undefined;
 
@@ -99,7 +110,8 @@ export class OpenMeteoMarineService implements MarineDataSource {
 
       const station = stationData.stations[0];
       const tideResponse = await fetch(
-        `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=today&station=${station.id}&product=predictions&datum=MLLW&time_zone=gmt&units=metric&format=json&interval=hilo`
+        `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=today&station=${station.id}&product=predictions&datum=MLLW&time_zone=gmt&units=metric&format=json&interval=hilo`,
+        { signal }
       );
       if (!tideResponse.ok) return undefined;
 

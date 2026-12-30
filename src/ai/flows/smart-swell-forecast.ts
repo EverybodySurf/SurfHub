@@ -10,7 +10,7 @@
  */
 import { z } from 'zod';
 import { OpenMeteoMarineService } from '@/lib/marine/openmeteo-service';
-import { guadeloupeSurfSpots } from '@/data/surf-spots-guadeloupe';
+import { resolveSpot, differsFromQuery } from '@/lib/spot-match';
 
 // Unified input schema (supports all forecasters)
 const SmartForecastInputSchema = z.object({
@@ -82,6 +82,18 @@ const SmartForecastOutputSchema = z.object({
     optimalConditions: z.string(),
   }).optional().describe('Information about the surf spot'),
   
+  // Which spot the query resolved to (voice "poor louis" → Port Louis)
+  resolvedSpot: z.object({
+    name: z.string(),
+    region: z.string().optional(),
+    lat: z.number(),
+    lon: z.number(),
+    query: z.string(),
+    /** True when resolved name differs from what was typed/spoken. */
+    corrected: z.boolean(),
+    suggestions: z.array(z.string()).optional(),
+  }).optional(),
+
   // Metadata
   forecastType: z.string().describe('Which forecaster was used'),
   dataQuality: z.string().describe('Quality level of the forecast data'),
@@ -92,24 +104,28 @@ const SmartForecastOutputSchema = z.object({
 export type SmartForecastInput = z.infer<typeof SmartForecastInputSchema>;
 export type SmartForecastOutput = z.infer<typeof SmartForecastOutputSchema>;
 
-/** Lowercase + strip accents/punctuation so "Havre", "moule", "alize" match. */
-const normalize = (s: string) =>
-  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+interface ResolvedPlace {
+  lat: number; lon: number; name: string; region?: string;
+  corrected: boolean; suggestions: string[];
+}
 
-async function geocode(location: string): Promise<{ lat: number; lon: number; name: string }> {
+async function geocode(location: string): Promise<ResolvedPlace> {
   // Known Guadeloupe spots first — exact coords, no geocoder guesswork.
-  // Match full names inside the query AND partial queries inside spot
-  // names/aliases ("Havre" → Petit Havre, "Moule" → Le Moule), which
-  // previously fell through to the geocoder and errored or landed in
-  // the wrong place (Luis hit this on staging, 2026-12-28).
-  const q = normalize(location);
-  const spot = guadeloupeSurfSpots.find((sp) =>
-    [sp.name, ...(sp.aliases ?? [])].some((n) => {
-      const name = normalize(n);
-      return q.includes(name) || (q.length >= 3 && name.includes(q));
-    })
-  );
-  if (spot) return { lat: spot.location.lat, lon: spot.location.lon, name: spot.name };
+  // Accent/phonetic/fuzzy matching via the spot-match door:
+  // "Havre" → Petit Havre, voice "poor louis" → Port Louis
+  // (Luis hit both, 2026-12-28/29). Ambiguous queries carry
+  // suggestions so the UI can offer chips instead of guessing.
+  const resolution = resolveSpot(location);
+  const suggestions = resolution.suggestions.map((s) => s.spot.name);
+  if (resolution.match) {
+    const spot = resolution.match.spot;
+    return {
+      lat: spot.location.lat, lon: spot.location.lon, name: spot.name,
+      region: spot.location.region,
+      corrected: differsFromQuery(location, spot.name),
+      suggestions,
+    };
+  }
 
   // Open-Meteo geocoding; retry with progressively shorter queries
   // ("Le Moule Guadeloupe" -> "Le Moule").
@@ -121,7 +137,12 @@ async function geocode(location: string): Promise<{ lat: number; lon: number; na
       { signal: AbortSignal.timeout(10000) }
     );
     const hit = res.ok ? (await res.json())?.results?.[0] : null;
-    if (hit) return { lat: hit.latitude, lon: hit.longitude, name: hit.name };
+    if (hit) return {
+      lat: hit.latitude, lon: hit.longitude, name: hit.name,
+      region: hit.admin1 ?? hit.country,
+      corrected: differsFromQuery(location, hit.name),
+      suggestions,
+    };
   }
   throw new Error(`Couldn't find “${location}”.`);
 }
@@ -182,6 +203,12 @@ export async function smartSwellForecastFlow(
 
   return {
     location: place.name,
+    resolvedSpot: {
+      name: place.name, region: place.region,
+      lat: place.lat, lon: place.lon,
+      query: input.location, corrected: place.corrected,
+      suggestions: place.suggestions,
+    },
     conditions: summary,
     recommendation: advice ?? deterministic,
     windConditions: `Wind-sea ${w.windWaveHeight.toFixed(1)}m from ${compass(w.windWaveDirection)}.`,
