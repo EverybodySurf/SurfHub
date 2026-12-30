@@ -170,8 +170,14 @@ export function Header() {
         </div>
 
         {/* Dropdown menu — floating panel on all screens */}
-        <div className={`${menuOpen ? 'block' : 'hidden'} bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl absolute right-4 top-16 w-80 max-w-[calc(100vw-2rem)] rounded-2xl`}>
-          <div className="relative px-4 py-6">
+        {/* iPhone Safari: panel must fit between header and bottom bar —
+            cap height to dynamic viewport minus safe areas, scroll inside
+            so every item stays reachable (Luis, 2026-12-30). */}
+        <div
+          style={{ maxHeight: 'calc(100dvh - 5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))' }}
+          className={`${menuOpen ? 'block' : 'hidden'} bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl absolute right-4 top-16 w-80 max-w-[calc(100vw-2rem)] rounded-2xl overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]`}
+        >
+          <div className="relative px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
             <button
               onClick={() => setMenuOpen(false)}
               aria-label={t('nav.closeMenu')}
