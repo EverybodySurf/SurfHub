@@ -41,7 +41,7 @@ export default async function DirectoryEntryPage(
           real photo keep a graceful gradient placeholder, shorter. */}
       <section
         className={`relative mt-16 w-full overflow-hidden ${
-          entry.utility ? 'h-[42svh] min-h-[320px]' : entry.image ? 'h-[75svh] min-h-[480px]' : 'h-[55svh] min-h-[380px]'
+          entry.utility ? 'h-[36svh] min-h-[280px]' : entry.image ? 'h-[75svh] min-h-[480px]' : 'h-[55svh] min-h-[380px]'
         }`}
       >
         {entry.image ? (
@@ -55,7 +55,9 @@ export default async function DirectoryEntryPage(
           />
         ) : (
           <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${categoryGradient(entry.category)}`}>
-            <CategoryIcon className="h-32 w-32 text-white/40" strokeWidth={1.25} aria-hidden />
+            <span className="flex h-20 w-20 -translate-y-8 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/30 backdrop-blur-sm">
+              <CategoryIcon className="h-9 w-9 text-white/90" strokeWidth={1.5} aria-hidden />
+            </span>
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />

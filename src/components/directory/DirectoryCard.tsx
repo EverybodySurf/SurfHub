@@ -27,12 +27,12 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
         className="group mb-3 block break-inside-avoid rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:mb-4"
       >
         <div className="flex items-start gap-3">
-          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white ${categoryGradient(entry.category)}`}>
-            <Icon className="h-6 w-6" strokeWidth={1.75} />
+          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-white shadow-sm ${categoryGradient(entry.category)}`}>
+            <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
           </span>
           <span className="min-w-0">
-            <span className="inline-block rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-              <T k="dir.utility" /> · <T k={`cat.${entry.category}` as I18nKey} />
+            <span className="inline-block max-w-full truncate rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+              <T k={`cat.${entry.category}` as I18nKey} />
             </span>
             <h3 className="mt-1.5 text-base font-bold leading-tight">{entry.name}</h3>
           </span>

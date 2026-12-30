@@ -67,23 +67,46 @@ export function VoiceSearchButton({
   const callbacksRef = useRef({ onTranscript, onFinalTranscript, onListeningChange, onError });
   callbacksRef.current = { onTranscript, onFinalTranscript, onListeningChange, onError };
 
-  useEffect(() => {
-    setSupported(getSpeechRecognitionCtor() !== null);
-    return () => recognitionRef.current?.abort();
-  }, []);
+  const generationRef = useRef(0);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const setListeningBoth = (value: boolean) => {
-    setListening(value);
-    callbacksRef.current.onListeningChange?.(value);
+  // Force-cleanup (Luis 2026-12-30, second voice round): iPhone Safari
+  // may never fire onend after stop()/abort(), leaving the red UI and
+  // browser mic indicator stuck and every retry calling stop() again.
+  // Never wait for onend: detach handlers, abort, reset state now.
+  const forceCleanup = () => {
+    generationRef.current += 1;
+    if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      rec.onresult = null; rec.onerror = null; rec.onstart = null; rec.onend = null;
+      try { rec.abort(); } catch { /* already dead */ }
+    }
+    setListening(false);
+    callbacksRef.current.onListeningChange?.(false);
   };
 
+  useEffect(() => {
+    setSupported(getSpeechRecognitionCtor() !== null);
+    return () => {
+      generationRef.current += 1;
+      if (watchdogRef.current) clearTimeout(watchdogRef.current);
+      const rec = recognitionRef.current;
+      recognitionRef.current = null;
+      if (rec) {
+        rec.onresult = null; rec.onerror = null; rec.onstart = null; rec.onend = null;
+        try { rec.abort(); } catch { /* noop */ }
+      }
+    };
+  }, []);
+
   const toggleListening = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      return;
-    }
+    if (listening || recognitionRef.current) { forceCleanup(); return; }
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) return;
+    const generation = ++generationRef.current;
+    const alive = () => generationRef.current === generation;
 
     const recognition = new Ctor();
     recognitionRef.current = recognition;
@@ -92,7 +115,6 @@ export function VoiceSearchButton({
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
 
-    let finalTranscript = '';
     let latestTranscript = '';
     let submitted = false;
     let hadError = false;
@@ -100,11 +122,13 @@ export function VoiceSearchButton({
       const clean = text.trim();
       if (!clean || submitted) return;
       submitted = true;
+      // Release the mic BEFORE parent navigates/searches, so the next
+      // page/round starts clean instead of inheriting a live session.
+      forceCleanup();
       callbacksRef.current.onFinalTranscript(clean);
     };
     recognition.onresult = (event) => {
-      // Rebuild from the full result list: Safari/iOS can resend
-      // cumulative results, and appending per-event duplicates words.
+      if (!alive()) return;
       let finalText = '';
       let interim = '';
       for (let i = 0; i < event.results.length; i++) {
@@ -112,42 +136,68 @@ export function VoiceSearchButton({
         if (result.isFinal) finalText += result[0].transcript;
         else interim += result[0].transcript;
       }
-      finalTranscript = finalText;
-      const live = `${finalTranscript} ${interim}`.trim();
+      const live = `${finalText} ${interim}`.trim();
       if (live) {
         latestTranscript = live;
         callbacksRef.current.onTranscript(live);
       }
-      if (finalTranscript.trim()) submit(finalTranscript);
+      if (finalText.trim()) submit(finalText);
     };
     recognition.onerror = (event) => {
+      if (!alive()) return;
       hadError = event.error !== 'aborted';
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        callbacksRef.current.onError?.(
-          'Microphone access was denied. Allow mic permission to use voice search, or type instead.'
-        );
+        callbacksRef.current.onError?.('Microphone access was denied. Allow mic permission to use voice search, or type instead.');
       } else if (event.error === 'no-speech') {
         callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again.");
       } else if (event.error !== 'aborted') {
         callbacksRef.current.onError?.('Voice search hit a snag. Typing still works.');
       }
+      if (event.error !== 'aborted') forceCleanup();
     };
-    recognition.onstart = () => setListeningBoth(true);
+    recognition.onstart = () => {
+      if (!alive()) return;
+      setListening(true);
+      callbacksRef.current.onListeningChange?.(true);
+    };
     recognition.onend = () => {
-      setListeningBoth(false);
-      if (recognitionRef.current === recognition) recognitionRef.current = null;
-      // iPhone Safari often ends with only an interim transcript and
-      // never flags a result final — submit what was heard instead
-      // of silently doing nothing (Luis, 2026-12-30 reports page).
-      if (!hadError) submit(latestTranscript);
+      if (!alive()) return;
+      const heard = latestTranscript;
+      const err = hadError;
+      forceCleanup();
+      if (!err) submit(heard);
     };
 
     callbacksRef.current.onError?.(null);
+    // Watchdog: Safari can hang a session with no result/end. After
+    // 10s, submit what was heard or reset so the next tap works.
+    watchdogRef.current = setTimeout(() => {
+      if (!alive()) return;
+      if (latestTranscript.trim() && !hadError) submit(latestTranscript);
+      else {
+        forceCleanup();
+        callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again.");
+      }
+    }, 10000);
     try {
       recognition.start();
+      // Optimistic red state; onstart confirms. If start silently
+      // no-ops, watchdog resets within 10s and toggle force-cleans.
+      setListening(true);
+      callbacksRef.current.onListeningChange?.(true);
     } catch {
-      setListeningBoth(false);
-      callbacksRef.current.onError?.(t('voice.unsupported'));
+      // Safari InvalidState right after an abort: retry once shortly.
+      setTimeout(() => {
+        if (!alive()) return;
+        try {
+          recognition.start();
+          setListening(true);
+          callbacksRef.current.onListeningChange?.(true);
+        } catch {
+          forceCleanup();
+          callbacksRef.current.onError?.(t('voice.unsupported'));
+        }
+      }, 350);
     }
   };
 
