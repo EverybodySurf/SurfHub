@@ -33,6 +33,8 @@ interface SpeechRecognitionLike {
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onstart: (() => void) | null;
   onend: (() => void) | null;
+  onaudiostart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -43,6 +45,14 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
   const w = window as any;
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
+
+// iOS Safari poisons the NEXT recognition session if a new one starts
+// too soon after the previous ends/aborts (Luis 2026-12-30: round 1
+// fine, rounds 2+ register nothing, red clears). Track last end across
+// ALL mic instances (home reports -> forecaster page is a new instance)
+// and enforce a cooldown + auto-retry on instant silent ends.
+let lastSessionEndedAt = 0;
+const COOLDOWN_MS = 900;
 
 interface VoiceSearchButtonProps {
   /** Live transcript while speaking (interim + final so far). */
@@ -69,19 +79,46 @@ export function VoiceSearchButton({
 
   const generationRef = useRef(0);
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Force-cleanup (Luis 2026-12-30, second voice round): iPhone Safari
-  // may never fire onend after stop()/abort(), leaving the red UI and
-  // browser mic indicator stuck and every retry calling stop() again.
-  // Never wait for onend: detach handlers, abort, reset state now.
+  const clearTimers = () => {
+    if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
+    if (retryRef.current) { clearTimeout(retryRef.current); retryRef.current = null; }
+  };
+
+  // Hard cleanup: detach + abort + reset now (never wait for onend,
+  // which iPhone Safari often never fires).
   const forceCleanup = () => {
     generationRef.current += 1;
-    if (watchdogRef.current) { clearTimeout(watchdogRef.current); watchdogRef.current = null; }
+    clearTimers();
     const rec = recognitionRef.current;
     recognitionRef.current = null;
     if (rec) {
       rec.onresult = null; rec.onerror = null; rec.onstart = null; rec.onend = null;
+      rec.onaudiostart = null; rec.onspeechstart = null;
       try { rec.abort(); } catch { /* already dead */ }
+      lastSessionEndedAt = Date.now();
+    }
+    setListening(false);
+    callbacksRef.current.onListeningChange?.(false);
+  };
+
+  // Graceful release after a successful final transcript: stop() (not
+  // abort — aborting a live session is what poisons round 2 on iOS),
+  // reset UI immediately, keep onend attached only to stamp cooldown.
+  const gracefulRelease = () => {
+    generationRef.current += 1;
+    clearTimers();
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      rec.onresult = null; rec.onerror = null; rec.onstart = null;
+      rec.onaudiostart = null; rec.onspeechstart = null;
+      rec.onend = () => { lastSessionEndedAt = Date.now(); };
+      try { rec.stop(); } catch { try { rec.abort(); } catch { /* noop */ } }
+      lastSessionEndedAt = Date.now();
+      // Fallback: if Safari never ends it, abort quietly later.
+      setTimeout(() => { try { rec.abort(); } catch { /* noop */ } }, 1500);
     }
     setListening(false);
     callbacksRef.current.onListeningChange?.(false);
@@ -96,37 +133,69 @@ export function VoiceSearchButton({
       recognitionRef.current = null;
       if (rec) {
         rec.onresult = null; rec.onerror = null; rec.onstart = null; rec.onend = null;
-        try { rec.abort(); } catch { /* noop */ }
+        rec.onaudiostart = null; rec.onspeechstart = null;
+        try { rec.stop(); } catch { try { rec.abort(); } catch { /* noop */ } }
+        lastSessionEndedAt = Date.now();
       }
     };
   }, []);
 
   const toggleListening = () => {
     if (listening || recognitionRef.current) { forceCleanup(); return; }
+    if (!getSpeechRecognitionCtor()) return;
+    callbacksRef.current.onError?.(null);
+    setListening(true);
+    callbacksRef.current.onListeningChange?.(true);
+    // Respect cross-instance cooldown before starting round 2+.
+    const wait = Math.max(0, COOLDOWN_MS - (Date.now() - lastSessionEndedAt));
+    if (wait > 0) {
+      const gen = ++generationRef.current;
+      retryRef.current = setTimeout(() => {
+        if (generationRef.current === gen) startAttempt(0);
+      }, wait);
+    } else {
+      startAttempt(0);
+    }
+  };
+
+  const startAttempt = (attempt: number) => {
     const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) return;
+    if (!Ctor) { forceCleanup(); return; }
     const generation = ++generationRef.current;
     const alive = () => generationRef.current === generation;
+    const startedAt = Date.now();
+    let latestTranscript = '';
+    let submitted = false;
+    let audioStarted = false;
 
-    const recognition = new Ctor();
+    const recognition = new Ctor(); // fresh recognizer every attempt
     recognitionRef.current = recognition;
     recognition.lang = localeFor(lang);
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
 
-    let latestTranscript = '';
-    let submitted = false;
-    let hadError = false;
     const submit = (text: string) => {
       const clean = text.trim();
       if (!clean || submitted) return;
       submitted = true;
-      // Release the mic BEFORE parent navigates/searches, so the next
-      // page/round starts clean instead of inheriting a live session.
-      forceCleanup();
+      gracefulRelease();
       callbacksRef.current.onFinalTranscript(clean);
     };
+
+    // Instant silent end = Safari poisoned session, not user silence.
+    // Auto-retry fresh after a beat (max 2 retries), UI stays listening.
+    const maybeRetry = (): boolean => {
+      const quick = Date.now() - startedAt < 1800;
+      if (submitted || latestTranscript.trim() || !quick || attempt >= 2) return false;
+      generationRef.current += 1;
+      clearTimers();
+      recognitionRef.current = null;
+      lastSessionEndedAt = Date.now();
+      retryRef.current = setTimeout(() => startAttempt(attempt + 1), 700);
+      return true;
+    };
+
     recognition.onresult = (event) => {
       if (!alive()) return;
       let finalText = '';
@@ -144,60 +213,67 @@ export function VoiceSearchButton({
       if (finalText.trim()) submit(finalText);
     };
     recognition.onerror = (event) => {
-      if (!alive()) return;
-      hadError = event.error !== 'aborted';
+      if (!alive() || submitted) return;
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        forceCleanup();
         callbacksRef.current.onError?.('Microphone access was denied. Allow mic permission to use voice search, or type instead.');
-      } else if (event.error === 'no-speech') {
-        callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again.");
-      } else if (event.error !== 'aborted') {
-        callbacksRef.current.onError?.('Voice search hit a snag. Typing still works.');
+        return;
       }
-      if (event.error !== 'aborted') forceCleanup();
-    };
-    recognition.onstart = () => {
-      if (!alive()) return;
-      setListening(true);
-      callbacksRef.current.onListeningChange?.(true);
-    };
-    recognition.onend = () => {
-      if (!alive()) return;
-      const heard = latestTranscript;
-      const err = hadError;
+      if (maybeRetry()) return;
+      if (latestTranscript.trim()) { submit(latestTranscript); return; }
       forceCleanup();
-      if (!err) submit(heard);
+      callbacksRef.current.onError?.(
+        event.error === 'no-speech'
+          ? "Didn't catch that — tap the mic and try again."
+          : 'Voice search hit a snag. Typing still works.'
+      );
+    };
+    recognition.onstart = () => { if (alive()) { setListening(true); callbacksRef.current.onListeningChange?.(true); } };
+    recognition.onaudiostart = () => { audioStarted = true; };
+    recognition.onspeechstart = () => { audioStarted = true; };
+    recognition.onend = () => {
+      if (!alive() || submitted) return;
+      if (maybeRetry()) return;
+      if (latestTranscript.trim()) { submit(latestTranscript); return; }
+      forceCleanup();
+      callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again.");
     };
 
-    callbacksRef.current.onError?.(null);
-    // Watchdog: Safari can hang a session with no result/end. After
-    // 10s, submit what was heard or reset so the next tap works.
+    // No audio within 2.5s = hung/poisoned session: retry fresh.
     watchdogRef.current = setTimeout(() => {
-      if (!alive()) return;
-      if (latestTranscript.trim() && !hadError) submit(latestTranscript);
-      else {
-        forceCleanup();
-        callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again.");
+      if (!alive() || submitted) return;
+      if (!audioStarted && !latestTranscript.trim()) {
+        if (attempt < 2) {
+          generationRef.current += 1;
+          recognitionRef.current = null;
+          try { recognition.abort(); } catch { /* noop */ }
+          lastSessionEndedAt = Date.now();
+          retryRef.current = setTimeout(() => startAttempt(attempt + 1), 700);
+        } else {
+          forceCleanup();
+          callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again.");
+        }
+        return;
       }
-    }, 10000);
+      // Heard something but Safari never finalizes: submit at 10s mark
+      // via a second watchdog.
+      watchdogRef.current = setTimeout(() => {
+        if (!alive() || submitted) return;
+        if (latestTranscript.trim()) submit(latestTranscript);
+        else {
+          forceCleanup();
+          callbacksRef.current.onError?.("Didn't catch that — tap the mic and try again.");
+        }
+      }, 7500);
+    }, 2500);
+
     try {
       recognition.start();
-      // Optimistic red state; onstart confirms. If start silently
-      // no-ops, watchdog resets within 10s and toggle force-cleans.
-      setListening(true);
-      callbacksRef.current.onListeningChange?.(true);
     } catch {
-      // Safari InvalidState right after an abort: retry once shortly.
-      setTimeout(() => {
-        if (!alive()) return;
-        try {
-          recognition.start();
-          setListening(true);
-          callbacksRef.current.onListeningChange?.(true);
-        } catch {
-          forceCleanup();
-          callbacksRef.current.onError?.(t('voice.unsupported'));
-        }
-      }, 350);
+      if (!maybeRetry()) {
+        forceCleanup();
+        callbacksRef.current.onError?.(t('voice.unsupported'));
+      }
     }
   };
 

@@ -94,6 +94,28 @@ const SmartForecastOutputSchema = z.object({
     suggestions: z.array(z.string()).optional(),
   }).optional(),
 
+  // Extended forecast: 7-day daily rollup + hourly (Open-Meteo)
+  extended: z.object({
+    daily: z.array(z.object({
+      date: z.string(),
+      waveHeightMax: z.number().optional(), waveHeightAvg: z.number().optional(),
+      swellHeight: z.number().optional(), swellPeriod: z.number().optional(),
+      swellDirection: z.number().optional(), windSpeedMaxKmh: z.number().optional(),
+      windDirection: z.number().optional(), seaTemperature: z.number().optional(),
+      airTemperatureMax: z.number().optional(), rainChanceMax: z.number().optional(),
+    })),
+    hourly: z.array(z.object({
+      time: z.string(),
+      waveHeight: z.number().optional(), wavePeriod: z.number().optional(),
+      waveDirection: z.number().optional(), swellHeight: z.number().optional(),
+      swellPeriod: z.number().optional(), swellDirection: z.number().optional(),
+      windWaveHeight: z.number().optional(), seaTemperature: z.number().optional(),
+      windSpeedKmh: z.number().optional(), windGustsKmh: z.number().optional(),
+      windDirection: z.number().optional(), airTemperature: z.number().optional(),
+      rainChance: z.number().optional(),
+    })),
+  }).optional(),
+
   // Metadata
   forecastType: z.string().describe('Which forecaster was used'),
   dataQuality: z.string().describe('Quality level of the forecast data'),
@@ -179,9 +201,11 @@ export async function smartSwellForecastFlow(
   input: SmartForecastInput
 ): Promise<SmartForecastOutput> {
   const place = await geocode(input.location);
-  const conditions = await new OpenMeteoMarineService().getConditions(
-    place.lat, place.lon, place.name
-  );
+  const service = new OpenMeteoMarineService();
+  const [conditions, extended] = await Promise.all([
+    service.getConditions(place.lat, place.lon, place.name),
+    service.getExtended(place.lat, place.lon).catch(() => undefined),
+  ]);
   const w = conditions.waves;
   const score = scoreConditions(w.primarySwellHeight, w.primarySwellPeriod, w.windWaveHeight);
   const rating = score >= 8 ? 'Excellent' : score >= 6 ? 'Good' : score >= 4 ? 'Fair' : 'Poor';
@@ -244,6 +268,7 @@ export async function smartSwellForecastFlow(
       oceanCurrentDirection: conditions.oceanCurrent?.direction,
       dataSource: 'openmeteo',
     },
+    extended,
     forecastType: advice ? 'openmeteo+ai-advice' : 'openmeteo',
     dataQuality: 'Open-Meteo Marine (free, no key)',
     apiCostsUsed: false,
