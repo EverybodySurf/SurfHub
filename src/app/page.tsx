@@ -16,6 +16,7 @@ import { HomeDirectorySection } from '@/components/directory/HomeDirectorySectio
 import { HomeGuideTeaser } from '@/components/guide/HomeGuideTeaser';
 import { HomeSurfReports } from '@/components/home/HomeSurfReports';
 import { HomeForumTeaser } from '@/components/home/HomeForumTeaser';
+import { CommunityCallout } from '@/components/home/CommunityCallout';
 import type { FeedItem } from '@/hooks/use-feed';
 import { useLanguage } from '@/lib/i18n';
 
@@ -318,6 +319,8 @@ export default function HomePage() {
           ═══════════════════════════════════════════════════════════════ */}
       <section id="forum-section" className="bg-background px-4 pb-14 snap-start md:px-8 lg:px-12">
         <HomeForumTeaser />
+        {/* Spot/event/story invite lives with the forum (Luis, 2026-12-30) */}
+        <CommunityCallout variant="forum" />
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════
@@ -467,6 +470,9 @@ export default function HomePage() {
           )}
         </div>
         
+        {/* Feed-specific creator invite (Luis, 2026-12-30) */}
+        {!activeQuery && <CommunityCallout variant="feed" />}
+
         <div className="mt-10 text-center">
           <p className="text-xs text-muted-foreground opacity-40">
             {t('feed.curated')}
