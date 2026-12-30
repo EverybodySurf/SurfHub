@@ -7,7 +7,7 @@
  * details. No fake wind: wind-sea height only, as the marine source
  * has no wind speed.
  */
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,10 @@ import { Search, Wind, Waves, Thermometer, MapPin, Loader2, Clock, Compass, Gaug
 import { fetchSwellForecastAction } from '@/app/swell-forecaster/actions';
 import { resolveSpot } from '@/lib/spot-match';
 import { useLanguage } from '@/lib/i18n';
+import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
+import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
+import { parseReportSpot } from '@/components/home/HomeSurfReports';
+import { directoryEntries, normalize } from '@/lib/directory';
 
 interface ForecastData {
   location: string;
@@ -84,6 +88,16 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
   const [searchError, setSearchError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<{ query: string; names: string[] } | null>(null);
   const { t } = useLanguage();
+  const [voiceStatus, setVoiceStatus] = useState<ReportStatusState | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const spotNames = useMemo(() => directoryEntries.filter((e) => e.category === 'surf-spot' && !e.lowKey).map((e) => e.name), []);
+  const liveSuggestions = useMemo(() => {
+    const q = normalize(parseReportSpot(location));
+    if (q.length < 2) return [];
+    return spotNames.filter((n) => normalize(n).includes(q))
+      .sort((a, b) => Number(normalize(b).startsWith(q)) - Number(normalize(a).startsWith(q))).slice(0, 6);
+  }, [location, spotNames]);
 
   useEffect(() => {
     setForecast(sharedForecast || null);
@@ -101,6 +115,8 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
       }
     }
     setSuggestions(null);
+    setSuggestOpen(false);
+    setVoiceStatus({ phase: 'loading', spot: parseReportSpot(searchLocation) || searchLocation.trim() });
     setIsLoading(true);
     setLoadingSpot(searchLocation.trim());
     setSearchError(null);
@@ -111,12 +127,25 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
       } else if (result.data) {
         setSearchDateTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         setForecast(result.data as ForecastData);
+        try { localStorage.setItem('surfhub-last-forecast', JSON.stringify({ at: new Date().toISOString(), location: searchLocation, data: result.data })); } catch {}
         onForecastChange?.(result.data, searchLocation);
       }
     } catch {
+      // Offline: fall back to the last-known forecast with its timestamp.
+      try {
+        const raw = localStorage.getItem('surfhub-last-forecast');
+        if (raw) {
+          const saved = JSON.parse(raw);
+          setForecast(saved.data as ForecastData);
+          setSearchDateTime(new Date(saved.at).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }));
+          setSearchError(null);
+          return;
+        }
+      } catch {}
       setSearchError('Something went wrong fetching the forecast. Try again in a moment.');
     } finally {
       setIsLoading(false);
+      setVoiceStatus(null);
     }
   }, [onForecastChange]);
 
@@ -146,15 +175,44 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
   );
 
   const searchForm = (
-    <form onSubmit={(e) => { e.preventDefault(); void runSearch(location); }} className="flex gap-2">
-      <Input type="text" placeholder={t('reports.placeholder')} value={location}
-        onChange={(e) => setLocation(e.target.value)}
-        className="flex-1 bg-muted/60 border-0 rounded-xl focus:ring-2 focus:ring-teal-400/50" disabled={isLoading} />
+    <div className="relative">
+    <form onSubmit={(e) => { e.preventDefault(); void runSearch(parseReportSpot(location) || location); }} className="flex gap-2">
+      <div className="relative flex-1">
+        <Input type="text" placeholder={t('reports.placeholder')} value={location}
+          onChange={(e) => { setLocation(e.target.value); setSuggestOpen(true); }}
+          onFocus={() => setSuggestOpen(true)}
+          onBlur={() => setTimeout(() => setSuggestOpen(false), 150)}
+          className="w-full bg-muted/60 border-0 rounded-xl pr-10 focus:ring-2 focus:ring-teal-400/50" disabled={isLoading} />
+        <span className="absolute right-1.5 top-1/2 -translate-y-1/2">
+          <VoiceSearchButton
+            onTranscript={(text) => { setLocation(text); setSuggestOpen(false); }}
+            onFinalTranscript={(text) => { setVoiceStatus({ phase: 'heard', query: text }); void runSearch(parseReportSpot(text) || text); }}
+            onListeningChange={(l) => setVoiceStatus((prev) => l ? { phase: 'listening' } : prev?.phase === 'listening' ? null : prev)}
+            onError={setVoiceError}
+          />
+        </span>
+      </div>
       <Button type="submit" disabled={isLoading} className="bg-gradient-to-r from-teal-500 to-cyan-600 text-white hover:from-teal-600 hover:to-cyan-700">
         {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
         <span className="ml-2">{t('reports.go')}</span>
       </Button>
     </form>
+    {suggestOpen && liveSuggestions.length > 0 && (
+      <ul className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-border bg-popover py-1.5 text-popover-foreground shadow-xl">
+        {liveSuggestions.map((name) => (
+          <li key={name}>
+            <button type="button" onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { setLocation(name); void runSearch(name, true); }}
+              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm transition-colors hover:bg-muted">
+              <Waves className="h-4 w-4 shrink-0 text-teal-500" /> {name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
+    <ReportStatus status={voiceStatus} />
+    {voiceError && <p className="mt-2 text-sm text-red-500">{voiceError}</p>}
+    </div>
   );
 
   const resolved = forecast?.resolvedSpot;
