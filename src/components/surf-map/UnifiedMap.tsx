@@ -288,8 +288,11 @@ export default function UnifiedMap({
     else if (centerOn) mapRef.current.setView([centerOn.lat, centerOn.lon], 12, { animate: true });
   }, [selectedSpot, selectedAmenity, centerOn]);
 
+  // Zoom class lives on the WRAPPER, never the Leaflet container:
+  // React rewriting the container className on zoom wiped Leaflet's
+  // own classes and the map vanished (Luis 2026-12-30, zoom buttons).
   return (
-    <div ref={wrapperRef} className="relative h-full w-full">
+    <div ref={wrapperRef} className={`relative h-full w-full map-zoom-${zoom}`}>
       {/* Brand tooltip styles */}
       <style>{`
         .leaflet-tooltip.tooltip-brand {
@@ -391,7 +394,7 @@ export default function UnifiedMap({
       </div>
       {/* Ocean-colored fallback behind tiles: any unpainted moment
           reads as sea, never black. */}
-      <div ref={containerRef} style={{ height: '100%', width: '100%', background: '#aad3df' }} className={`z-0 rounded-lg map-zoom-${zoom}`} />
+      <div ref={containerRef} style={{ height: '100%', width: '100%', background: '#aad3df' }} className="z-0 rounded-lg" />
     </div>
   );
 }

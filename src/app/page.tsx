@@ -11,6 +11,7 @@ import { HeroCollageSlot } from '@/components/hero/HeroCollageSlot';
 import { MapPin, X, Loader2, ChevronDown } from 'lucide-react';
 import { MosaicFeedGrid } from '@/components/feeds/MosaicFeedGrid';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
+import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
 import { HomeDirectorySection } from '@/components/directory/HomeDirectorySection';
 import { HomeGuideTeaser } from '@/components/guide/HomeGuideTeaser';
 import { HomeSurfReports } from '@/components/home/HomeSurfReports';
@@ -77,6 +78,7 @@ export default function HomePage() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [reportStatus, setReportStatus] = useState<ReportStatusState | null>(null);
   const [mapOverlayOpen, setMapOverlayOpen] = useState(false);
 
   // Submit a query (Enter or voice final): "surf report <spot>" routes
@@ -86,7 +88,11 @@ export default function HomePage() {
     if (!q) return;
     const spot = parseSurfReportIntent(q);
     if (spot !== null) {
-      router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+      // Feedback node before navigating (Luis, 2026-12-30).
+      setReportStatus({ phase: 'loading', spot: spot || q, query: q });
+      setTimeout(() => {
+        router.push(spot ? `/swell-forecaster?spot=${encodeURIComponent(spot)}` : '/swell-forecaster');
+      }, 650);
       return;
     }
     setActiveQuery(q);
@@ -365,11 +371,12 @@ export default function HomePage() {
               <VoiceSearchButton
                 onTranscript={(text) => { setSearchInput(text); setVoiceError(null); }}
                 onFinalTranscript={(text) => { setSearchInput(text); submitQuery(text); }}
-                onListeningChange={setVoiceListening}
+                onListeningChange={(l) => { setVoiceListening(l); setReportStatus((prev) => l ? { phase: 'listening' } : prev?.phase === 'listening' ? null : prev); }}
                 onError={setVoiceError}
               />
             </div>
           </form>
+          <ReportStatus status={reportStatus} />
           {voiceError ? (
             <p className="text-xs text-red-500/90 px-1" role="alert">{voiceError}</p>
           ) : parseSurfReportIntent(searchInput) !== null ? (
