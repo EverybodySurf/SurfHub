@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, MapPin, Phone, Globe, Clock, Waves } from 'lucide-react';
+import { ArrowLeft, MapPin, Phone, Globe, Clock, Waves, Coffee, UtensilsCrossed, ShoppingBag, LifeBuoy, BedDouble, ShoppingCart, Fuel, SquareParking, Navigation } from 'lucide-react';
 import {
   categoryGradient, directoryEntries, getDirectoryEntry, nearbyEntries,
 } from '@/lib/directory';
 import { DirectoryCard } from '@/components/directory/DirectoryCard';
-import { LocalizedStory, LocalizedDetail, LocalizedImageNote, LocalizedFactValue } from '@/components/directory/Localized';
+import { LocalizedStory, LocalizedDetail, LocalizedFactValue } from '@/components/directory/Localized';
 import { T, type I18nKey } from '@/lib/i18n';
 
 export function generateStaticParams() {
@@ -31,6 +31,7 @@ export default async function DirectoryEntryPage(
   const entry = getDirectoryEntry((await params).slug);
   if (!entry) notFound();
   const nearby = nearbyEntries(entry);
+  const CategoryIcon = { 'surf-spot': Waves, cafe: Coffee, restaurant: UtensilsCrossed, 'surf-shop': ShoppingBag, 'board-rental': LifeBuoy, lodging: BedDouble, grocery: ShoppingCart, 'gas-station': Fuel, parking: SquareParking }[entry.category];
 
   return (
     <main className="pb-16">
@@ -40,7 +41,7 @@ export default async function DirectoryEntryPage(
           real photo keep a graceful gradient placeholder, shorter. */}
       <section
         className={`relative mt-16 w-full overflow-hidden ${
-          entry.image ? 'h-[75svh] min-h-[480px]' : 'h-[55svh] min-h-[380px]'
+          entry.utility ? 'h-[42svh] min-h-[320px]' : entry.image ? 'h-[75svh] min-h-[480px]' : 'h-[55svh] min-h-[380px]'
         }`}
       >
         {entry.image ? (
@@ -54,7 +55,7 @@ export default async function DirectoryEntryPage(
           />
         ) : (
           <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${categoryGradient(entry.category)}`}>
-            <Waves className="h-32 w-32 text-white/25" aria-hidden />
+            <CategoryIcon className="h-32 w-32 text-white/40" strokeWidth={1.25} aria-hidden />
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
@@ -65,15 +66,15 @@ export default async function DirectoryEntryPage(
         >
           <ArrowLeft className="h-4 w-4" /> <T k="dir.back" />
         </Link>
-        {!entry.image && (
-          <p className="absolute right-4 top-4 z-10 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm sm:right-6">
-            <T k="dir.photoSoon" />
-          </p>
-        )}
 
         <div className="absolute inset-x-0 bottom-0 z-10">
           <div className="mx-auto max-w-6xl px-4 pb-8 text-white sm:px-6 sm:pb-10">
             <p className="text-xs font-semibold uppercase tracking-widest text-white/85">
+              {entry.utility && (
+                <span className="mr-2 rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-bold text-amber-950">
+                  <T k="dir.utility" />
+                </span>
+              )}
               <T k={`cat.${entry.category}` as I18nKey} />
             </p>
             <h1 className="mt-2 max-w-3xl text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">
@@ -102,17 +103,29 @@ export default async function DirectoryEntryPage(
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
       <div className="mt-8 grid gap-8 md:grid-cols-[1fr_300px]">
         <section>
-          <h2 className="text-xl font-bold"><T k="dir.story" /></h2>
-          <LocalizedStory entry={entry} className="mt-2 text-lg leading-relaxed text-muted-foreground" />
-          <LocalizedDetail entry={entry} />
-          <p className="mt-4 text-xs uppercase tracking-wider text-muted-foreground">
-            <T k="dir.storyCredit" />
-          </p>
-          <LocalizedImageNote entry={entry} />
-          {!entry.image && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              <T k="dir.placeholderNote" />
-            </p>
+          {entry.utility ? (
+            <>
+              <h2 className="text-xl font-bold"><T k="dir.practical" /></h2>
+              <LocalizedStory entry={entry} className="mt-2 text-lg leading-relaxed text-muted-foreground" />
+              {entry.lat != null && entry.lon != null && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${entry.lat},${entry.lon}`}
+                  target="_blank" rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background shadow transition hover:opacity-85"
+                >
+                  <Navigation className="h-4 w-4" /> <T k="dir.directions" />
+                </a>
+              )}
+            </>
+          ) : (
+            <>
+              <h2 className="text-xl font-bold"><T k="dir.story" /></h2>
+              <LocalizedStory entry={entry} className="mt-2 text-lg leading-relaxed text-muted-foreground" />
+              <LocalizedDetail entry={entry} />
+              <p className="mt-4 text-xs uppercase tracking-wider text-muted-foreground">
+                <T k="dir.storyCredit" />
+              </p>
+            </>
           )}
         </section>
 
