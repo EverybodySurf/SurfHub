@@ -48,6 +48,7 @@ export interface DirectoryEntry {
   nearSpotName?: string;
   facts: { label: string; value: string; valueI18n?: Localized }[];
   lowKey?: boolean;
+  utility?: boolean; // parking/gas/groceries: practical card, not a story article
   searchText: string;
 }
 
@@ -79,6 +80,9 @@ const gradients: Record<DirectoryCategory, string> = {
   'gas-station': 'from-yellow-400 via-amber-600 to-orange-800',
   parking: 'from-slate-500 via-slate-600 to-slate-800',
 };
+export const utilityCategories: DirectoryCategory[] = ['parking', 'gas-station', 'grocery'];
+export const isUtilityCategory = (c: DirectoryCategory) => utilityCategories.includes(c);
+
 export const categoryGradient = (c: DirectoryCategory) => gradients[c];
 
 export const normalize = (s: string) =>
@@ -185,15 +189,6 @@ const factValueI18n = (value: string): Localized =>
     return out !== value ? out : undefined;
   });
 
-const imageNoteI18n: Localized = {
-  fr: 'Imagerie surf illustrative — vraie photo du spot bientôt.',
-  es: 'Imágenes de surf ilustrativas — foto real del spot pronto.',
-  pt: 'Imagens de surf ilustrativas — foto real do spot em breve.',
-  de: 'Illustrative Surfbilder — echtes Spotfoto folgt bald.',
-  it: 'Immagini surf illustrative — foto reale dello spot in arrivo.',
-  nl: 'Illustratieve surfbeelden — echte spotfoto binnenkort.',
-};
-
 const spotEntries: DirectoryEntry[] = guadeloupeSurfSpots.map((s, i) => {
   const area = s.location.city ?? s.location.region;
   const story = s.lowKey
@@ -213,8 +208,6 @@ const spotEntries: DirectoryEntry[] = guadeloupeSurfSpots.map((s, i) => {
     detail: s.description,
     detailI18n: SPOT_DESC[s.id] ?? {},
     image: `/hero/hero-${String(i % 60).padStart(2, '0')}.webp`,
-    imageNote: 'Illustrative surf imagery — real spot photo coming soon.',
-    imageNoteI18n,
     lat: s.lowKey ? undefined : s.location.lat,
     lon: s.lowKey ? undefined : s.location.lon,
     facts: [
@@ -248,6 +241,25 @@ const amenityStory = (name: string, type: string, near: string, notes?: string) 
   return `${name} is ${role[type] ?? 'part of the local surf economy'} near ${near}.${notes ? ` ${notes}.` : ''} Places like this are the other half of a surf trip — support them and the spot stays alive.`;
 };
 
+
+// Utility entries (parking/gas/groceries, Luis 2026-12-30): concise
+// practical info only — near which spot, distance, real note. No
+// article-style filler.
+const utilityStory = (name: string, category: DirectoryCategory, near: string, distance?: string, notes?: string) =>
+  `${categoryLabels[category]} near ${near}${distance ? ` (${distance} from the spot)` : ''}.${notes ? ` ${notes}.` : ''}`;
+const utilityStoryI18n = (lang: Lang, category: DirectoryCategory, near: string, distance?: string, note?: string) => {
+  const labels: Record<string, Partial<Record<Lang, string>>> = {
+    parking: { fr: 'Parking', es: 'Aparcamiento', pt: 'Estacionamento', de: 'Parkplatz', it: 'Parcheggio', nl: 'Parkeren' },
+    'gas-station': { fr: 'Station-service', es: 'Gasolinera', pt: 'Posto de combustível', de: 'Tankstelle', it: 'Stazione di servizio', nl: 'Tankstation' },
+    grocery: { fr: 'Épicerie', es: 'Tienda de alimentación', pt: 'Mercearia', de: 'Lebensmittelgeschäft', it: 'Negozio di alimentari', nl: 'Levensmiddelenwinkel' },
+  };
+  const nearWord: Partial<Record<Lang, string>> = { fr: 'près de', es: 'cerca de', pt: 'perto de', de: 'nahe', it: 'vicino a', nl: 'nabij' };
+  const fromWord: Partial<Record<Lang, string>> = { fr: 'du spot', es: 'del spot', pt: 'do spot', de: 'vom Spot', it: 'dallo spot', nl: 'van de spot' };
+  const label = labels[category]?.[lang];
+  if (!label) return undefined;
+  return `${label} ${nearWord[lang]} ${near}${distance ? ` (${distance} ${fromWord[lang]})` : ''}.${note ? ` ${note}.` : ''}`;
+};
+
 const amenityEntries: DirectoryEntry[] = guadeloupeAmenities.map((a) => {
   const spot = spotById.get(a.spotId);
   const near = spot?.name ?? 'the coast';
@@ -258,9 +270,14 @@ const amenityEntries: DirectoryEntry[] = guadeloupeAmenities.map((a) => {
     category,
     categoryLabel: categoryLabels[category] ?? amenityTypeLabels[a.type] ?? a.type,
     area: a.address?.split(',').pop()?.trim() || near,
-    story: amenityStory(a.name, a.type, near, a.notes),
+    utility: isUtilityCategory(category),
+    story: isUtilityCategory(category)
+      ? utilityStory(a.name, category, near, a.distanceFromSpot, a.notes)
+      : amenityStory(a.name, a.type, near, a.notes),
     storyI18n: localized((lang) =>
-      amenityStoryI18n(lang, a.name, a.type, near, a.notes ? NOTES[a.notes]?.[lang] : undefined)),
+      isUtilityCategory(category)
+        ? utilityStoryI18n(lang, category, near, a.distanceFromSpot, a.notes ? NOTES[a.notes]?.[lang] : undefined)
+        : amenityStoryI18n(lang, a.name, a.type, near, a.notes ? NOTES[a.notes]?.[lang] : undefined)),
     detail: a.notes ?? '',
     detailI18n: a.notes ? NOTES[a.notes] ?? {} : {},
     lat: a.location.lat,
@@ -275,6 +292,7 @@ const amenityEntries: DirectoryEntry[] = guadeloupeAmenities.map((a) => {
       { label: 'Near', value: near },
       ...(a.distanceFromSpot ? [{ label: 'From the spot', value: a.distanceFromSpot }] : []),
       ...(a.hours ? [{ label: 'Hours', value: a.hours }] : []),
+      ...(a.address ? [{ label: 'Address', value: a.address }] : []),
     ],
     searchText: normalize(
       [a.name, a.address ?? '', near, categoryLabels[category], a.notes ?? '',

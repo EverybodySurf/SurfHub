@@ -193,13 +193,6 @@ export function GuadeloupeFeed() {
           />
         )}
       />
-
-      <div className="mt-8 text-center">
-        <p className="text-sm text-muted-foreground mb-2">Want to add your spot, event, or story?</p>
-        <a href="/forum" className="text-primary hover:text-primary/80 text-xs transition-colors">
-          Join the community →
-        </a>
-      </div>
     </div>
   );
 }

@@ -50,6 +50,10 @@ interface ForecastData {
     description: string;
   };
   spotInfo?: { name?: string; type: string; difficulty: string; optimalConditions: string };
+  extended?: {
+    daily: { date: string; waveHeightMax?: number; waveHeightAvg?: number; swellHeight?: number; swellPeriod?: number; swellDirection?: number; windSpeedMaxKmh?: number; windDirection?: number; seaTemperature?: number; airTemperatureMax?: number; rainChanceMax?: number }[];
+    hourly: { time: string; waveHeight?: number; swellHeight?: number; swellPeriod?: number; swellDirection?: number; windSpeedKmh?: number; windGustsKmh?: number; windDirection?: number; seaTemperature?: number; rainChance?: number }[];
+  };
   resolvedSpot?: {
     name: string; region?: string; lat: number; lon: number;
     query: string; corrected: boolean; suggestions?: string[];
@@ -91,6 +95,9 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
   const [voiceStatus, setVoiceStatus] = useState<ReportStatusState | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
+  // Remount mic after each search so round 2+ starts from a pristine
+  // component (iOS Safari voice, Luis 2026-12-30).
+  const [voiceRound, setVoiceRound] = useState(0);
   const spotNames = useMemo(() => directoryEntries.filter((e) => e.category === 'surf-spot' && !e.lowKey).map((e) => e.name), []);
   const liveSuggestions = useMemo(() => {
     const q = normalize(parseReportSpot(location));
@@ -111,6 +118,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
       if (!resolution.match && resolution.suggestions.length > 0) {
         setSuggestions({ query: searchLocation, names: resolution.suggestions.map((s) => s.spot.name) });
         setSearchError(null);
+        setVoiceStatus(null);
         return;
       }
     }
@@ -146,6 +154,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
     } finally {
       setIsLoading(false);
       setVoiceStatus(null);
+      setVoiceRound((r) => r + 1);
     }
   }, [onForecastChange]);
 
@@ -184,7 +193,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
           onBlur={() => setTimeout(() => setSuggestOpen(false), 150)}
           className="w-full bg-muted/60 border-0 rounded-xl pr-10 focus:ring-2 focus:ring-teal-400/50" disabled={isLoading} />
         <span className="absolute right-1.5 top-1/2 -translate-y-1/2">
-          <VoiceSearchButton
+          <VoiceSearchButton key={voiceRound}
             onTranscript={(text) => { setLocation(text); setSuggestOpen(false); }}
             onFinalTranscript={(text) => { setVoiceStatus({ phase: 'heard', query: text }); void runSearch(parseReportSpot(text) || text); }}
             onListeningChange={(l) => setVoiceStatus((prev) => l ? { phase: 'listening' } : prev?.phase === 'listening' ? null : prev)}
@@ -343,13 +352,87 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
           )}
 
           {activeTab === 'forecast' && (
-            <Card className="shadow-none">
-              <CardHeader className="pb-2"><CardTitle className="text-lg">{t('reports.recommendation')}</CardTitle></CardHeader>
-              <CardContent className="text-base leading-relaxed text-card-foreground">
-                <p>{forecast.recommendation}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{forecast.conditions}</p>
-              </CardContent>
-            </Card>
+            <section className="space-y-5">
+              {!forecast.extended?.daily?.length ? (
+                <Card className="shadow-none"><CardContent className="pt-6 text-sm text-muted-foreground">
+                  {t('reports.extendedUnavailable')}
+                </CardContent></Card>
+              ) : (
+                <>
+                  {/* 7-day outlook */}
+                  <div>
+                    <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">{t('reports.extendedDaily')}</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                      {forecast.extended.daily.slice(0, 7).map((d, i) => (
+                        <div key={d.date} className={`rounded-2xl border p-3.5 shadow-sm ${i === 0 ? 'border-teal-400/60 bg-teal-500/10' : 'border-border bg-card'}`}>
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            {i === 0 ? t('reports.today') : i === 1 ? t('reports.tomorrow')
+                              : new Date(d.date + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+                          </div>
+                          <div className="mt-2 text-2xl font-black leading-none text-card-foreground">{num(d.waveHeightMax)}<span className="text-sm font-bold text-muted-foreground"> m</span></div>
+                          <div className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+                            <p>{t('reports.swellLabel')} {num(d.swellHeight)} m @ {num(d.swellPeriod, 0)}s {compass(d.swellDirection)}</p>
+                            {typeof d.windSpeedMaxKmh === 'number' && <p>{t('reports.wind')} {num(d.windSpeedMaxKmh, 0)} km/h {compass(d.windDirection)}</p>}
+                            <p>{t('reports.waterTemp')} {num(d.seaTemperature, 0)}°C{typeof d.airTemperatureMax === 'number' ? ` · ${t('reports.air')} ${num(d.airTemperatureMax, 0)}°C` : ''}</p>
+                            {typeof d.rainChanceMax === 'number' && <p>{t('reports.rain')} {num(d.rainChanceMax, 0)}%</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Next 48h wave chart, every 3 hours */}
+                  {(() => {
+                    const nowKey = new Date().toLocaleString('sv-SE', { timeZone: 'America/Guadeloupe' }).slice(0, 13);
+                    const rows = forecast.extended!.hourly
+                      .filter((h) => h.time.slice(0, 13) >= nowKey)
+                      .filter((_, i) => i % 3 === 0).slice(0, 16);
+                    const peak = Math.max(0.5, ...rows.map((h) => h.waveHeight ?? 0));
+                    return (
+                      <div>
+                        <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">{t('reports.extendedHourly')}</h3>
+                        <Card className="shadow-none"><CardContent className="pt-5">
+                          <p className="mb-3 text-xs text-muted-foreground">{t('reports.hourlyChart')}</p>
+                          <div className="flex items-end gap-1.5 h-32" role="img" aria-label={t('reports.hourlyChart')}>
+                            {rows.map((h) => (
+                              <div key={h.time} className="flex flex-1 flex-col items-center justify-end gap-1 h-full min-w-0">
+                                <span className="text-[10px] font-semibold text-card-foreground">{num(h.waveHeight)}</span>
+                                <div className="w-full rounded-t-md bg-gradient-to-t from-teal-600 to-cyan-400"
+                                  style={{ height: `${Math.max(6, ((h.waveHeight ?? 0) / peak) * 72)}%` }} />
+                                <span className="text-[10px] text-muted-foreground">{h.time.slice(11, 16)}</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="mt-4 overflow-x-auto">
+                            <table className="w-full text-sm">
+                              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                                <th className="py-1.5 pr-3 font-semibold"><Clock className="h-3.5 w-3.5" /></th>
+                                <th className="py-1.5 pr-3 font-semibold">{t('reports.waveHeight')}</th>
+                                <th className="py-1.5 pr-3 font-semibold">{t('reports.swellLabel')}</th>
+                                <th className="py-1.5 pr-3 font-semibold">{t('reports.wind')}</th>
+                                <th className="py-1.5 font-semibold">{t('reports.rain')}</th>
+                              </tr></thead>
+                              <tbody>
+                                {rows.map((h) => (
+                                  <tr key={h.time} className="border-t border-border/60 text-card-foreground">
+                                    <td className="py-1.5 pr-3 whitespace-nowrap">{new Date(h.time).toLocaleDateString([], { weekday: 'short' })} {h.time.slice(11, 16)}</td>
+                                    <td className="py-1.5 pr-3 font-semibold">{num(h.waveHeight)} m</td>
+                                    <td className="py-1.5 pr-3">{num(h.swellHeight)} m @ {num(h.swellPeriod, 0)}s {compass(h.swellDirection)}</td>
+                                    <td className="py-1.5 pr-3">{typeof h.windSpeedKmh === 'number' ? `${num(h.windSpeedKmh, 0)} km/h ${compass(h.windDirection)}` : '—'}</td>
+                                    <td className="py-1.5">{typeof h.rainChance === 'number' ? `${num(h.rainChance, 0)}%` : '—'}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                          <p className="mt-3 text-xs text-muted-foreground">{t('reports.dataSource')}: Open-Meteo Marine + Weather</p>
+                        </CardContent></Card>
+                      </div>
+                    );
+                  })()}
+                </>
+              )}
+            </section>
           )}
         </>
       )}
