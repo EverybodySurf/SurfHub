@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Search, Wind, Waves, Thermometer, MapPin, Loader2, Clock, Compass, Gauge } from 'lucide-react';
 import { fetchSwellForecastAction } from '@/app/swell-forecaster/actions';
 import { resolveSpot } from '@/lib/spot-match';
+import { matchGlobalSpot, globalSurfSpots } from '@/lib/global-spots';
 import { useLanguage } from '@/lib/i18n';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
@@ -98,7 +99,10 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
   // Remount mic after each search so round 2+ starts from a pristine
   // component (iOS Safari voice, Luis 2026-12-30).
   const [voiceRound, setVoiceRound] = useState(0);
-  const spotNames = useMemo(() => directoryEntries.filter((e) => e.category === 'surf-spot' && !e.lowKey).map((e) => e.name), []);
+  const spotNames = useMemo(() => [
+    ...directoryEntries.filter((e) => e.category === 'surf-spot' && !e.lowKey).map((e) => e.name),
+    ...globalSurfSpots.map((s) => s.name),
+  ], []);
   const liveSuggestions = useMemo(() => {
     const q = normalize(parseReportSpot(location));
     if (q.length < 2) return [];
@@ -113,7 +117,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
 
   const runSearch = useCallback(async (searchLocation: string, force = false) => {
     if (!searchLocation.trim()) return;
-    if (!force) {
+    if (!force && !matchGlobalSpot(searchLocation)) {
       const resolution = resolveSpot(searchLocation);
       if (!resolution.match && resolution.suggestions.length > 0) {
         setSuggestions({ query: searchLocation, names: resolution.suggestions.map((s) => s.spot.name) });
@@ -195,7 +199,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
         <span className="absolute right-1.5 top-1/2 -translate-y-1/2">
           <VoiceSearchButton key={voiceRound}
             onTranscript={(text) => { setLocation(text); setSuggestOpen(false); }}
-            onFinalTranscript={(text) => { setVoiceStatus({ phase: 'heard', query: text }); void runSearch(parseReportSpot(text) || text); }}
+            onFinalTranscript={(text) => { setLocation(text); setSuggestOpen(false); setVoiceStatus({ phase: 'heard', query: text }); void runSearch(parseReportSpot(text) || text); }}
             onListeningChange={(l) => setVoiceStatus((prev) => l ? { phase: 'listening' } : prev?.phase === 'listening' ? null : prev)}
             onError={setVoiceError}
           />

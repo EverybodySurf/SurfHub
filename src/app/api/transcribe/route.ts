@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (audio.size > 4_000_000) return NextResponse.json({ error: 'too_large' }, { status: 413 });
   const mime = (audio.type || 'audio/mp4').split(';')[0];
   const data = Buffer.from(await audio.arrayBuffer()).toString('base64');
-  const prompt = `Transcribe this short voice search verbatim. Language hint: ${lang}. It may say "surf report" plus a Guadeloupe surf spot name (e.g. Le Moule, Petit Havre, Port Louis, Anse Bertrand, Le Helleux). Output ONLY the transcript, no quotes or explanation. If there is no intelligible speech, output exactly: EMPTY`;
+  const prompt = `Transcribe this short voice search verbatim. Language hint: ${lang}. It may say "surf report" plus a surf spot name — Guadeloupe (e.g. Le Moule, Petit Havre, Port Louis, Anse Bertrand, Le Helleux) or a famous world break (e.g. Trestles, Pipeline, Mavericks, Bells Beach, Uluwatu). Output ONLY the transcript, no quotes or explanation. If there is no intelligible speech, output exactly: EMPTY`;
   for (const model of MODELS) {
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
