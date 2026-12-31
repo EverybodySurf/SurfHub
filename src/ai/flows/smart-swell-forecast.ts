@@ -236,7 +236,7 @@ export async function smartSwellForecastFlow(
     `at ${w.primarySwellPeriod.toFixed(0)}s, sea ${conditions.weather.temperature.toFixed(0)}°C.`;
   const deterministic =
     score >= 6
-      ? 'Worth paddling out — organized swell with manageable wind-sea.'
+      ? 'Worth paddling out — organized swell with manageable wind and sea conditions.'
       : score >= 4
         ? 'Surfable, but keep expectations modest; check the tide window.'
         : 'Weak or messy today — better for a swim, a paddle, or tomorrow.';
