@@ -4,37 +4,27 @@ import SwellForecastClient from '@/components/swell-forecaster/SwellForecastClie
 import { MainSpotsForecast } from '@/components/swell-forecaster/MainSpotsForecast';
 import { BarChart3, MessageSquareText, Cloud } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n';
 
-export default function SwellForecasterPage() {
-  const { t } = useLanguage();
-  const [hasForecast, setHasForecast] = useState(false);
-  const [sharedForecast, setSharedForecast] = useState(null);
-  const [sharedLocation, setSharedLocation] = useState('');
-  // Luis, 2026-12-30: "Full forecast" (and the nav Surf Reports link,
-  // which used to land on an empty search) opens the extended
-  // forecast for the four main spots. ?spot=X keeps the single-spot
-  // report exactly as before. Read client-side like SwellForecastClient
-  // does, avoiding useSearchParams Suspense pitfalls. Starts null so
-  // neither view flashes before the param is known.
-  const [view, setView] = useState<'main' | 'spot' | null>(null);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const spot = params.get('spot') || params.get('q') || params.get('location');
-    setView(spot && params.get('view') !== 'main' ? 'spot' : 'main');
-  }, []);
-
-  const handleForecastChange = (forecast: any, location: string) => {
-    setSharedForecast(forecast);
-    setSharedLocation(location);
-    setHasForecast(!!forecast);
-  };
-
-  if (view === null) {
-    return <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12" aria-hidden />;
-  }
+/**
+ * Luis, 2026-12-30: "Full forecast" (and the nav Surf Reports link,
+ * which used to land on an empty search) opens the extended forecast
+ * for the four main spots. ?spot=X keeps the single-spot report
+ * exactly as before.
+ *
+ * The view is DERIVED from useSearchParams on every render — not read
+ * once on mount. Same-route navigation (?view=main → ?spot=Le Moule
+ * via a card tap, spot → bare via nav, browser back) does not remount
+ * this page in the App Router, so a mount-only read left the old view
+ * on screen and tapping a spot looked like a refresh (Luis hit this
+ * minutes after the four-spot view shipped to staging).
+ */
+function SwellForecasterInner() {
+  const params = useSearchParams();
+  const spot = params.get('spot') || params.get('q') || params.get('location');
+  const view = spot && params.get('view') !== 'main' ? 'spot' : 'main';
 
   if (view === 'main') {
     return (
@@ -43,6 +33,25 @@ export default function SwellForecasterPage() {
       </div>
     );
   }
+
+  // Keyed by spot: arriving from the four-spot view, switching spot
+  // param, or going back/forward remounts the single-spot subtree
+  // fresh, so SwellForecastClient auto-searches the new spot and no
+  // previous spot's shared forecast bleeds through.
+  return <SpotForecast key={spot ?? ''} />;
+}
+
+function SpotForecast() {
+  const { t } = useLanguage();
+  const [hasForecast, setHasForecast] = useState(false);
+  const [sharedForecast, setSharedForecast] = useState(null);
+  const [sharedLocation, setSharedLocation] = useState('');
+
+  const handleForecastChange = (forecast: any, location: string) => {
+    setSharedForecast(forecast);
+    setSharedLocation(location);
+    setHasForecast(!!forecast);
+  };
 
   return (
     <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12">
@@ -97,5 +106,17 @@ export default function SwellForecasterPage() {
         </Tabs>
       </div>
     </div>
+  );
+}
+
+export default function SwellForecasterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12" aria-hidden />
+      }
+    >
+      <SwellForecasterInner />
+    </Suspense>
   );
 }
