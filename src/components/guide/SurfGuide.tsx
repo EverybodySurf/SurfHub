@@ -9,9 +9,9 @@ import { Waves, HeartHandshake, Leaf, ShieldAlert, BookOpen, MessagesSquare } fr
 const content = {
   en: {
     eyebrow: 'The Social Surf Guide',
-    title: 'Surf like a guest. Leave like family.',
+    title: 'The unwritten rules of surfing.',
     intro:
-      'Every lineup is a small community with unwritten rules. This guide makes them written — not to gatekeep, but to welcome you in the right way. Learn the rhythm, respect the people who surf here every day, and the waves will share themselves.',
+      'Every lineup is a small community with unwritten rules. This guide writes them down so you can learn the ropes, surf safely, and actually talk with the people out there. Meet the people, make friends, enjoy yourself — so we can all enjoy the magic.',
     sections: [
       {
         icon: Waves, title: 'In the lineup',
@@ -67,9 +67,9 @@ const content = {
   },
   fr: {
     eyebrow: 'Le Guide Social du Surf',
-    title: 'Surfe comme un invité. Pars comme la famille.',
+    title: 'Les règles non écrites du surf.',
     intro:
-      'Chaque line-up est une petite communauté avec ses règles non écrites. Ce guide les écrit — non pour fermer la porte, mais pour t\'accueillir de la bonne manière. Apprends le rythme, respecte celles et ceux qui surfent ici chaque jour, et les vagues se partageront.',
+      'Chaque line-up est une petite communauté avec ses règles non écrites. Ce guide les écrit pour que tu apprennes les codes, surfes en sécurité et parles vraiment avec les gens à l\'eau. Rencontre les gens, fais-toi des amis, profite — pour qu\'on profite tous de la magie.',
     sections: [
       {
         icon: Waves, title: 'Dans le line-up',
@@ -125,9 +125,9 @@ const content = {
   },
   es: {
     eyebrow: 'La Guía Social del Surf',
-    title: 'Surfea como invitado. Vete como familia.',
+    title: 'Las reglas no escritas del surf.',
     intro:
-      'Cada pico es una pequeña comunidad con reglas no escritas. Esta guía las pone por escrito — no para cerrar la puerta, sino para recibirte de la mejor manera. Aprende el ritmo, respeta a quienes surfean aquí cada día, y las olas se compartirán.',
+      'Cada pico es una pequeña comunidad con reglas no escritas. Esta guía las pone por escrito para que aprendas las claves, surfees seguro y hables de verdad con la gente que está en el agua. Conoce a la gente, haz amigos, disfruta — para que todos disfrutemos la magia.',
     sections: [
       {
         icon: Waves, title: 'En el pico',
@@ -183,9 +183,9 @@ const content = {
   },
   pt: {
     eyebrow: 'O Guia Social do Surf',
-    title: 'Surfe como convidado. Parta como família.',
+    title: 'As regras não escritas do surf.',
     intro:
-      'Cada line-up é uma pequena comunidade com regras não escritas. Este guia põe-nas por escrito — não para fechar a porta, mas para te receber da melhor maneira. Aprende o ritmo, respeita quem surfa aqui todos os dias, e as ondas vão partilhar-se.',
+      'Cada line-up é uma pequena comunidade com regras não escritas. Este guia põe-nas por escrito para aprenderes as regras, surfares em segurança e falares mesmo com as pessoas que estão na água. Conhece as pessoas, faz amigos, diverte-te — para todos aproveitarmos a magia.',
     sections: [
       {
         icon: Waves, title: 'No line-up',
@@ -241,9 +241,9 @@ const content = {
   },
   de: {
     eyebrow: 'Der Social Surf Guide',
-    title: 'Surfe wie ein Gast. Geh wie Familie.',
+    title: 'Die ungeschriebenen Regeln des Surfens.',
     intro:
-      'Jedes Line-up ist eine kleine Gemeinschaft mit ungeschriebenen Regeln. Dieser Guide schreibt sie auf — nicht um die Tür zu schließen, sondern um dich auf die richtige Art willkommen zu heißen. Lerne den Rhythmus, respektiere die Menschen, die hier jeden Tag surfen, und die Wellen teilen sich von selbst.',
+      'Jedes Line-up ist eine kleine Gemeinschaft mit ungeschriebenen Regeln. Dieser Guide schreibt sie auf, damit du die Regeln lernst, sicher surfst und wirklich mit den Menschen im Wasser ins Gespräch kommst. Lerne die Leute kennen, finde Freunde, genieße es — damit wir alle die Magie genießen können.',
     sections: [
       {
         icon: Waves, title: 'Im Line-up',
@@ -299,9 +299,9 @@ const content = {
   },
   it: {
     eyebrow: 'La Guida Sociale del Surf',
-    title: 'Surfa da ospite. Parti da famiglia.',
+    title: 'Le regole non scritte del surf.',
     intro:
-      'Ogni line-up è una piccola comunità con regole non scritte. Questa guida le mette per iscritto — non per chiudere la porta, ma per accoglierti nel modo giusto. Impara il ritmo, rispetta chi surfa qui ogni giorno, e le onde si condivideranno.',
+      'Ogni line-up è una piccola comunità con regole non scritte. Questa guida le mette per iscritto perché tu impari le regole, surfi in sicurezza e parli davvero con le persone in acqua. Conosci le persone, fatti degli amici, divertiti — così possiamo goderci tutti la magia.',
     sections: [
       {
         icon: Waves, title: 'Nel line-up',
@@ -357,9 +357,9 @@ const content = {
   },
   nl: {
     eyebrow: 'De Social Surf Guide',
-    title: 'Surf als gast. Vertrek als familie.',
+    title: 'De ongeschreven regels van het surfen.',
     intro:
-      'Elke line-up is een kleine gemeenschap met ongeschreven regels. Deze gids schrijft ze op — niet om de deur te sluiten, maar om je op de juiste manier welkom te heten. Leer het ritme, respecteer de mensen die hier elke dag surfen, en de golven delen zichzelf.',
+      'Elke line-up is een kleine gemeenschap met ongeschreven regels. Deze gids schrijft ze op zodat je de regels leert, veilig surft en echt met de mensen in het water praat. Ontmoet de mensen, maak vrienden, geniet ervan — zodat we allemaal van de magie kunnen genieten.',
     sections: [
       {
         icon: Waves, title: 'In de line-up',
