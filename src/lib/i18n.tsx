@@ -1721,6 +1721,36 @@ export function LanguageMenu({
   const { lang, setLang, t } = useLanguage();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  // Viewport-fixed placement (Luis, 2026-12-30: footer globe menu cut
+  // off on iPad). Absolute drop-up can still be clipped by an
+  // overflow/snap ancestor; fixed + clamped cannot. Opens upward when
+  // dropUp or when there isn't room below, scrolls internally if the
+  // viewport is short.
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number; maxHeight: number } | null>(null);
+  const place = useCallback(() => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const vh = window.innerHeight;
+    const MENU_H = 312; // 7 languages + padding
+    const below = vh - r.bottom - 8;
+    const above = r.top - 8;
+    const up = dropUp || (below < MENU_H && above > below);
+    const right = Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - 184));
+    setPos(up
+      ? { bottom: vh - r.top + 8, right, maxHeight: Math.min(MENU_H, above) }
+      : { top: r.bottom + 4, right, maxHeight: Math.min(MENU_H, below) });
+  }, [dropUp]);
+  useEffect(() => {
+    if (!open) return;
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, place]);
 
   useEffect(() => {
     if (!open) return;
@@ -1743,6 +1773,7 @@ export function LanguageMenu({
   return (
     <div ref={ref} className={`relative ${className}`}>
       <button
+        ref={btnRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
@@ -1754,13 +1785,12 @@ export function LanguageMenu({
         <Globe className="h-5 w-5" />
         <span className="text-[11px] font-bold uppercase tracking-wider">{lang}</span>
       </button>
-      {open && (
+      {open && pos && (
         <div
           role="menu"
           aria-label={t('nav.language')}
-          className={`absolute right-0 z-[1400] min-w-44 overflow-hidden rounded-2xl border border-border bg-popover py-1.5 text-popover-foreground shadow-xl ${
-            dropUp ? 'bottom-full mb-2' : 'top-full mt-1'
-          }`}
+          style={{ top: pos.top, bottom: pos.bottom, right: pos.right, maxHeight: pos.maxHeight }}
+          className="fixed z-[1400] min-w-44 overflow-y-auto rounded-2xl border border-border bg-popover py-1.5 text-popover-foreground shadow-xl"
         >
           {LANGUAGES.map((l) => (
             <button
