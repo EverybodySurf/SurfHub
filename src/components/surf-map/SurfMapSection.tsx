@@ -141,13 +141,13 @@ export default function SurfMapSection({ onOverlayOpenChange }: {
           )}>
             {hasActiveFilters && (
               <button onClick={clearAllFilters}
-                className="bg-gradient-to-br from-pink-500/35 to-purple-600/35 backdrop-blur-md border border-white/40 text-white [text-shadow:0_1px_2px_rgba(80,0,60,0.55)] text-xs font-medium px-3 py-1.5 rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(90,10,90,0.35)] hover:from-pink-600/50 hover:to-purple-700/50 transition-all active:scale-95"
+                className="bg-gradient-to-br from-teal-400/35 to-blue-500/35 backdrop-blur-md border border-white/40 text-white [text-shadow:0_1px_2px_rgba(0,60,80,0.35)] text-xs font-medium px-3 py-1.5 rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(90,10,90,0.35)] hover:from-teal-500/50 hover:to-blue-600/50 transition-all active:scale-95"
               >
                 Clear filters
               </button>
             )}
             <button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-label="Open map filters"
-              className="relative h-14 w-14 rounded-full bg-gradient-to-br from-teal-400/35 to-cyan-500/35 hover:from-teal-500/50 hover:to-cyan-600/50 backdrop-blur-md border border-white/40 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_24px_rgba(8,80,90,0.40)] flex items-center justify-center active:scale-95 transition-all shrink-0"
+              className="relative h-14 w-14 rounded-full bg-gradient-to-br from-teal-400/35 to-blue-500/35 hover:from-teal-500/50 hover:to-blue-600/50 backdrop-blur-md border border-white/40 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_24px_rgba(8,80,90,0.40)] flex items-center justify-center active:scale-95 transition-all shrink-0"
             >
               <SlidersHorizontal className="h-6 w-6 [filter:drop-shadow(0_1px_2px_rgba(0,60,60,0.55))]" />
               {hasActiveFilters && (

@@ -279,11 +279,13 @@ function SpotCard({
               {r.region} · {r.difficulty}
             </p>
           </div>
-          {/* View-report highlight (Luis, 2026-12-31): SurfHub pink→purple
-              gradient (ui/button.tsx gradient variant) so the way into the
-              full report pops against the teal card header. */}
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold">
-            {t('reports.viewReport')} <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+          {/* View-report pill (Luis, 2026-12-31): pink→purple gradient
+              OUTLINE, not filled — gradient wrapper trick, soft white
+              fill inside, stronger on card hover. */}
+          <span className="inline-flex shrink-0 rounded-full bg-gradient-to-r from-pink-400 to-purple-500 p-[1.5px]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition group-hover:bg-white/20">
+              {t('reports.viewReport')} <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+            </span>
           </span>
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-x-4 gap-y-1">

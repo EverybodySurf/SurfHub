@@ -366,7 +366,12 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
                         className={`w-full rounded-t-md ${isPeak ? 'bg-gradient-to-t from-amber-500 to-amber-300' : 'bg-gradient-to-t from-teal-500/80 to-cyan-300'}`}
                         style={{ height: `${Math.max(6, ((h.waveHeight ?? 0) / extendedPeak) * 74)}%` }}
                       />
-                      <span className="text-[10px] text-teal-100/75">{h.time.slice(11, 16)}</span>
+                      {/* Sparse x labels (Luis, 2026-12-31): every
+                          other bar = every 6h, so times never overlap
+                          at phone width; weekday row marks day turns. */}
+                      <span className="h-3.5 whitespace-nowrap text-[10px] font-medium leading-[14px] text-teal-100/85">
+                        {i % 2 === 0 ? h.time.slice(11, 16) : ''}
+                      </span>
                       <span className="h-3 text-[9px] font-semibold uppercase tracking-wide text-cyan-200/90">
                         {(i === 0 || newDay) ? new Date(h.time).toLocaleDateString([], { weekday: 'short' }) : ''}
                       </span>
