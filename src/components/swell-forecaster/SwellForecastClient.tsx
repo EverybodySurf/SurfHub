@@ -243,6 +243,21 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
       sub: [m?.nextHighTide ? t('reports.nextHigh', { time: tideTime(m.nextHighTide) }) : '', m?.nextLowTide ? t('reports.nextLow', { time: tideTime(m.nextLowTide) }) : ''].filter(Boolean).join(' · ') },
   ] : [];
 
+  // Extended tab leads with the next-48h graph (Luis, 2026-12-30:
+  // "the next 48 hours actually tells it in a second... then you can
+  // go deeper"). Rows shared by the lead graph and the hourly table.
+  const isExtended = activeTab === 'forecast';
+  const extendedRows = (() => {
+    if (!forecast?.extended?.hourly) return [];
+    const nowKey = new Date().toLocaleString('sv-SE', { timeZone: 'America/Guadeloupe' }).slice(0, 13);
+    return forecast.extended.hourly
+      .filter((h) => h.time.slice(0, 13) >= nowKey)
+      .filter((_, i) => i % 3 === 0).slice(0, 16);
+  })();
+  const extendedPeak = Math.max(0.5, ...extendedRows.map((h) => h.waveHeight ?? 0));
+  const peakRow = extendedRows.reduce<(typeof extendedRows)[number] | null>(
+    (best, h) => ((h.waveHeight ?? 0) > (best?.waveHeight ?? -1) ? h : best), null);
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
       {/* Loading skeleton — system visibly working (Luis, 2026-12-30) */}
@@ -297,6 +312,56 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
             )}
           </section>
 
+          {/* Extended only: next-48h graph leads right after the name,
+              in its own deep panel so the tab reads differently from
+              Current Conditions at a glance (Luis, 2026-12-30). */}
+          {isExtended && !!forecast.extended?.daily?.length && extendedRows.length > 0 && (
+            <section className="rounded-3xl bg-gradient-to-br from-cyan-900 via-teal-800 to-cyan-950 p-5 sm:p-7 text-white shadow-lg animate-in fade-in slide-in-from-top-2 duration-500">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-[11px] font-semibold uppercase tracking-widest text-cyan-200">
+                    {t('reports.extendedHourly')}
+                  </h3>
+                  <p className="mt-1 text-xs text-teal-100/80">{t('reports.hourlyChart')}</p>
+                </div>
+                {peakRow && (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-300/20 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/40">
+                    <Waves className="h-3.5 w-3.5" />
+                    {t('reports.peak', {
+                      h: num(peakRow.waveHeight),
+                      when: `${new Date(peakRow.time).toLocaleDateString([], { weekday: 'short' })} ${peakRow.time.slice(11, 16)}`,
+                    })}
+                  </span>
+                )}
+              </div>
+              <div
+                className="mt-5 flex h-44 sm:h-52 items-end gap-1 sm:gap-1.5"
+                role="img"
+                aria-label={t('reports.hourlyChart')}
+                style={{ backgroundImage: 'repeating-linear-gradient(to top, rgba(255,255,255,0.07) 0, rgba(255,255,255,0.07) 1px, transparent 1px, transparent 25%)' }}
+              >
+                {extendedRows.map((h, i) => {
+                  const newDay = i > 0 && h.time.slice(0, 10) !== extendedRows[i - 1].time.slice(0, 10);
+                  const isPeak = peakRow != null && h.time === peakRow.time;
+                  return (
+                    <div key={h.time} className={`flex flex-1 flex-col items-center justify-end gap-1 h-full min-w-0 ${newDay ? 'border-l border-white/25 pl-1' : ''}`}>
+                      <span className={`text-[10px] font-semibold ${isPeak ? 'text-amber-200' : 'text-cyan-100'}`}>{num(h.waveHeight)}</span>
+                      <div
+                        title={`${h.time.slice(5, 10)} ${h.time.slice(11, 16)} — ${num(h.waveHeight)} m`}
+                        className={`w-full rounded-t-md ${isPeak ? 'bg-gradient-to-t from-amber-500 to-amber-300' : 'bg-gradient-to-t from-teal-500/80 to-cyan-300'}`}
+                        style={{ height: `${Math.max(6, ((h.waveHeight ?? 0) / extendedPeak) * 74)}%` }}
+                      />
+                      <span className="text-[10px] text-teal-100/75">{h.time.slice(11, 16)}</span>
+                      <span className="h-3 text-[9px] font-semibold uppercase tracking-wide text-cyan-200/90">
+                        {(i === 0 || newDay) ? new Date(h.time).toLocaleDateString([], { weekday: 'short' }) : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Search a different spot — right under the hero title so
               changing spots is one glance away (Luis, 2026-12-30) */}
           <Card><CardContent className="pt-5">
@@ -308,13 +373,17 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
           {/* 2 · Highlights */}
           <section aria-label={t('reports.highlights')}>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">{t('reports.highlights')}</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className={isExtended
+              ? 'flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible'
+              : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3'}>
               {highlights.map(({ icon: Icon, label, value, sub }) => (
-                <div key={label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                <div key={label} className={isExtended
+                ? 'min-w-[8rem] flex-1 rounded-2xl border border-border bg-card p-3 shadow-sm'
+                : 'rounded-2xl border border-border bg-card p-4 shadow-sm'}>
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <Icon className="h-4 w-4 text-teal-500" />{label}
                   </div>
-                  <div className="mt-2 text-2xl font-black leading-none text-card-foreground">{value}</div>
+                  <div className={`mt-2 font-black leading-none text-card-foreground ${isExtended ? 'text-lg' : 'text-2xl'}`}>{value}</div>
                   {sub ? <div className="mt-1.5 text-xs text-muted-foreground">{sub}</div> : null}
                 </div>
               ))}
@@ -385,55 +454,38 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
                     </div>
                   </div>
 
-                  {/* Next 48h wave chart, every 3 hours */}
-                  {(() => {
-                    const nowKey = new Date().toLocaleString('sv-SE', { timeZone: 'America/Guadeloupe' }).slice(0, 13);
-                    const rows = forecast.extended!.hourly
-                      .filter((h) => h.time.slice(0, 13) >= nowKey)
-                      .filter((_, i) => i % 3 === 0).slice(0, 16);
-                    const peak = Math.max(0.5, ...rows.map((h) => h.waveHeight ?? 0));
-                    return (
-                      <div>
-                        <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">{t('reports.extendedHourly')}</h3>
-                        <Card className="shadow-none"><CardContent className="pt-5">
-                          <p className="mb-3 text-xs text-muted-foreground">{t('reports.hourlyChart')}</p>
-                          <div className="flex items-end gap-1.5 h-32" role="img" aria-label={t('reports.hourlyChart')}>
-                            {rows.map((h) => (
-                              <div key={h.time} className="flex flex-1 flex-col items-center justify-end gap-1 h-full min-w-0">
-                                <span className="text-[10px] font-semibold text-card-foreground">{num(h.waveHeight)}</span>
-                                <div className="w-full rounded-t-md bg-gradient-to-t from-teal-600 to-cyan-400"
-                                  style={{ height: `${Math.max(6, ((h.waveHeight ?? 0) / peak) * 72)}%` }} />
-                                <span className="text-[10px] text-muted-foreground">{h.time.slice(11, 16)}</span>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="mt-4 overflow-x-auto">
-                            <table className="w-full text-sm">
-                              <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                                <th className="py-1.5 pr-3 font-semibold"><Clock className="h-3.5 w-3.5" /></th>
-                                <th className="py-1.5 pr-3 font-semibold">{t('reports.waveHeight')}</th>
-                                <th className="py-1.5 pr-3 font-semibold">{t('reports.swellLabel')}</th>
-                                <th className="py-1.5 pr-3 font-semibold">{t('reports.wind')}</th>
-                                <th className="py-1.5 font-semibold">{t('reports.rain')}</th>
-                              </tr></thead>
-                              <tbody>
-                                {rows.map((h) => (
-                                  <tr key={h.time} className="border-t border-border/60 text-card-foreground">
-                                    <td className="py-1.5 pr-3 whitespace-nowrap">{new Date(h.time).toLocaleDateString([], { weekday: 'short' })} {h.time.slice(11, 16)}</td>
-                                    <td className="py-1.5 pr-3 font-semibold">{num(h.waveHeight)} m</td>
-                                    <td className="py-1.5 pr-3">{num(h.swellHeight)} m @ {num(h.swellPeriod, 0)}s {compass(h.swellDirection)}</td>
-                                    <td className="py-1.5 pr-3">{typeof h.windSpeedKmh === 'number' ? `${num(h.windSpeedKmh, 0)} km/h ${compass(h.windDirection)}` : '—'}</td>
-                                    <td className="py-1.5">{typeof h.rainChance === 'number' ? `${num(h.rainChance, 0)}%` : '—'}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                          <p className="mt-3 text-xs text-muted-foreground">{t('reports.dataSource')}: Open-Meteo Marine + Weather</p>
-                        </CardContent></Card>
-                      </div>
-                    );
-                  })()}
+                  {/* Hour by hour — the go-deeper layer under the
+                      lead graph and 7-day outlook. */}
+                  {extendedRows.length > 0 && (
+                    <div>
+                      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">{t('reports.hourByHour')}</h3>
+                      <Card className="shadow-none"><CardContent className="pt-5">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                              <th className="py-1.5 pr-3 font-semibold"><Clock className="h-3.5 w-3.5" /></th>
+                              <th className="py-1.5 pr-3 font-semibold">{t('reports.waveHeight')}</th>
+                              <th className="py-1.5 pr-3 font-semibold">{t('reports.swellLabel')}</th>
+                              <th className="py-1.5 pr-3 font-semibold">{t('reports.wind')}</th>
+                              <th className="py-1.5 font-semibold">{t('reports.rain')}</th>
+                            </tr></thead>
+                            <tbody>
+                              {extendedRows.map((h) => (
+                                <tr key={h.time} className={`border-t border-border/60 text-card-foreground ${peakRow != null && h.time === peakRow.time ? 'bg-amber-500/10 font-semibold' : ''}`}>
+                                  <td className="py-1.5 pr-3 whitespace-nowrap">{new Date(h.time).toLocaleDateString([], { weekday: 'short' })} {h.time.slice(11, 16)}</td>
+                                  <td className="py-1.5 pr-3 font-semibold">{num(h.waveHeight)} m</td>
+                                  <td className="py-1.5 pr-3">{num(h.swellHeight)} m @ {num(h.swellPeriod, 0)}s {compass(h.swellDirection)}</td>
+                                  <td className="py-1.5 pr-3">{typeof h.windSpeedKmh === 'number' ? `${num(h.windSpeedKmh, 0)} km/h ${compass(h.windDirection)}` : '—'}</td>
+                                  <td className="py-1.5">{typeof h.rainChance === 'number' ? `${num(h.rainChance, 0)}%` : '—'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="mt-3 text-xs text-muted-foreground">{t('reports.dataSource')}: Open-Meteo Marine + Weather</p>
+                      </CardContent></Card>
+                    </div>
+                  )}
                 </>
               )}
             </section>

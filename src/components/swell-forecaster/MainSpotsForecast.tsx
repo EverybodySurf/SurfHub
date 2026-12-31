@@ -3,8 +3,8 @@
 /**
  * Four main spots, extended (Luis, 2026-12-30): hitting "Full
  * forecast" lands here — Le Moule, Petit Havre, Anse Bertrand and
- * Le Helleux, each with current conditions, its 7-day outlook and a
- * next-48h wave strip, from /api/surf-reports?extended=1 (Open-Meteo
+ * Le Helleux, each with current conditions, a next-48h wave graph
+ * leading after the name (Luis, 2026-12-30), then its 7-day outlook, from /api/surf-reports?extended=1 (Open-Meteo
  * one door). Tapping a spot opens its single-spot report; search /
  * voice for any other spot stays at the top.
  */
@@ -296,7 +296,35 @@ function SpotCard({
       </Link>
 
       <div className="p-5 pt-4">
-        <h4 className="text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
+        {hourly.length > 0 && (
+          <>
+            <h4 className="text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
+              {t('reports.extendedHourly')}
+            </h4>
+            <div
+              className="mt-2 flex h-20 items-end gap-[3px]"
+              role="img"
+              aria-label={t('reports.hourlyChart')}
+            >
+              {hourly.map((h) => (
+                <div
+                  key={h.time}
+                  title={`${h.time.slice(5, 10)} ${h.time.slice(11, 16)} — ${fmt(h.waveHeightM)} m`}
+                  className="min-w-0 flex-1 rounded-t bg-gradient-to-t from-teal-600/70 to-cyan-400"
+                  style={{
+                    height: `${Math.max(6, ((h.waveHeightM ?? 0) / maxHourly) * 100)}%`,
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+              <span>{hourly[0]?.time.slice(11, 16)}</span>
+              <span>{hourly[hourly.length - 1]?.time.slice(11, 16)}</span>
+            </div>
+          </>
+        )}
+
+        <h4 className="mt-5 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
           {t('reports.extendedDaily')}
         </h4>
         {daily.length > 0 ? (
@@ -338,34 +366,6 @@ function SpotCard({
           <p className="mt-2 text-sm text-muted-foreground">
             {t('reports.extendedUnavailable')}
           </p>
-        )}
-
-        {hourly.length > 0 && (
-          <>
-            <h4 className="mt-4 text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
-              {t('reports.extendedHourly')}
-            </h4>
-            <div
-              className="mt-2 flex h-16 items-end gap-[3px]"
-              role="img"
-              aria-label={t('reports.hourlyChart')}
-            >
-              {hourly.map((h) => (
-                <div
-                  key={h.time}
-                  title={`${h.time.slice(5, 10)} ${h.time.slice(11, 16)} — ${fmt(h.waveHeightM)} m`}
-                  className="min-w-0 flex-1 rounded-t bg-gradient-to-t from-teal-600/70 to-cyan-400"
-                  style={{
-                    height: `${Math.max(6, ((h.waveHeightM ?? 0) / maxHourly) * 100)}%`,
-                  }}
-                />
-              ))}
-            </div>
-            <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-              <span>{hourly[0]?.time.slice(11, 16)}</span>
-              <span>{hourly[hourly.length - 1]?.time.slice(11, 16)}</span>
-            </div>
-          </>
         )}
       </div>
     </article>
