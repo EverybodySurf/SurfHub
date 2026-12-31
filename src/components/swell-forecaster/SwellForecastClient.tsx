@@ -15,7 +15,7 @@ import { Search, Wind, Waves, Thermometer, MapPin, Loader2, Clock, Compass, Gaug
 import { fetchSwellForecastAction } from '@/app/swell-forecaster/actions';
 import { resolveSpot } from '@/lib/spot-match';
 import { matchGlobalSpot, globalSurfSpots } from '@/lib/global-spots';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, localeFor } from '@/lib/i18n';
 import { formatUpdatedAt } from '@/lib/report-date';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
@@ -261,6 +261,19 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
   const peakRow = extendedRows.reduce<(typeof extendedRows)[number] | null>(
     (best, h) => ((h.waveHeight ?? 0) > (best?.waveHeight ?? -1) ? h : best), null);
 
+  // Extended tab leads with the 7-day picture (Luis, 2026-12-31):
+  // Current = turquoise hero + 48h graph; Extended = indigo/purple
+  // intro + multi-day bars, peak day in amber.
+  const dailyRows = (forecast?.extended?.daily ?? []).slice(0, 7);
+  const dailyPeak = Math.max(0.5, ...dailyRows.map((d) => d.waveHeightMax ?? 0));
+  const peakDay = dailyRows.reduce<(typeof dailyRows)[number] | null>(
+    (best, d) => ((d.waveHeightMax ?? 0) > (best?.waveHeightMax ?? -1) ? d : best), null);
+  const dayLabel = (date: string, i: number) => i === 0 ? t('reports.today')
+    : i === 1 ? t('reports.tomorrow')
+    : new Date(date + 'T12:00:00Z').toLocaleDateString(localeFor(lang), { weekday: 'short', timeZone: 'America/Guadeloupe' });
+  const dayDate = (date: string) => new Date(date + 'T12:00:00Z')
+    .toLocaleDateString(localeFor(lang), { day: 'numeric', month: 'short', timeZone: 'America/Guadeloupe' });
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
       {/* Loading skeleton — system visibly working (Luis, 2026-12-30) */}
@@ -288,11 +301,11 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
       {forecast && spotName && (
         <>
           {/* 1 · Hero summary */}
-          <section className="rounded-3xl bg-gradient-to-br from-teal-600 to-cyan-700 p-5 sm:p-7 text-white shadow-lg animate-in fade-in slide-in-from-top-2 duration-500">
+          <section className={`rounded-3xl bg-gradient-to-br p-5 sm:p-7 text-white shadow-lg animate-in fade-in slide-in-from-top-2 duration-500 ${isExtended ? 'from-indigo-700 via-purple-700 to-fuchsia-700' : 'from-teal-600 to-cyan-700'}`}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="flex items-center gap-2 text-3xl sm:text-4xl font-black tracking-tight">
-                  <MapPin className="h-7 w-7 shrink-0 text-teal-200" />{spotName}
+                  <MapPin className={`h-7 w-7 shrink-0 ${isExtended ? 'text-fuchsia-200' : 'text-teal-200'}`} />{spotName}
                 </h2>
                 <p className="mt-1 text-sm text-teal-100/90">
                   {resolved?.region ? (['Grande-Terre','Basse-Terre'].includes(resolved.region) ? `${resolved.region}, Guadeloupe` : resolved.region) : 'Guadeloupe'}
@@ -303,7 +316,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
                 )}
               </div>
               <div className="text-right shrink-0">
-                <div className="text-5xl font-black leading-none">{forecast.surfabilityScore}<span className="text-xl font-bold text-teal-200">/10</span></div>
+                <div className="text-5xl font-black leading-none">{forecast.surfabilityScore}<span className={`text-xl font-bold ${isExtended ? 'text-fuchsia-200' : 'text-teal-200'}`}>/10</span></div>
                 <div className="mt-1 text-sm font-semibold uppercase tracking-wider text-teal-100">{rating}</div>
               </div>
             </div>
@@ -315,10 +328,9 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
             )}
           </section>
 
-          {/* Extended only: next-48h graph leads right after the name,
-              in its own deep panel so the tab reads differently from
-              Current Conditions at a glance (Luis, 2026-12-30). */}
-          {isExtended && !!forecast.extended?.daily?.length && extendedRows.length > 0 && (
+          {/* Current Conditions: 48h graph right under the turquoise
+              hero (Luis, 2026-12-31). Extended leads with 7 days. */}
+          {!isExtended && extendedRows.length > 0 && (
             <section className="rounded-3xl bg-gradient-to-br from-cyan-900 via-teal-800 to-cyan-950 p-5 sm:p-7 text-white shadow-lg animate-in fade-in slide-in-from-top-2 duration-500">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -358,6 +370,52 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
                       <span className="h-3 text-[9px] font-semibold uppercase tracking-wide text-cyan-200/90">
                         {(i === 0 || newDay) ? new Date(h.time).toLocaleDateString([], { weekday: 'short' }) : ''}
                       </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Extended Forecast: 7-day bars lead, peak day amber,
+              pink→purple family to match the indigo intro. */}
+          {isExtended && dailyRows.length > 0 && (
+            <section className="rounded-3xl bg-gradient-to-br from-indigo-950 via-purple-900 to-fuchsia-950 p-5 sm:p-7 text-white shadow-lg animate-in fade-in slide-in-from-top-2 duration-500">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-[11px] font-semibold uppercase tracking-widest text-fuchsia-200">
+                    {t('reports.extendedDaily')}
+                  </h3>
+                  <p className="mt-1 text-xs text-purple-100/80">{t('reports.dailyChart')}</p>
+                </div>
+                {peakDay && (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-300/20 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/40">
+                    <Waves className="h-3.5 w-3.5" />
+                    {t('reports.peakDay', {
+                      h: num(peakDay.waveHeightMax),
+                      when: dayLabel(peakDay.date, dailyRows.indexOf(peakDay)),
+                    })}
+                  </span>
+                )}
+              </div>
+              <div
+                className="mt-5 flex h-44 sm:h-52 items-end gap-2 sm:gap-3"
+                role="img"
+                aria-label={t('reports.dailyChart')}
+                style={{ backgroundImage: 'repeating-linear-gradient(to top, rgba(255,255,255,0.07) 0, rgba(255,255,255,0.07) 1px, transparent 1px, transparent 25%)' }}
+              >
+                {dailyRows.map((d, i) => {
+                  const isPeak = peakDay != null && d.date === peakDay.date;
+                  return (
+                    <div key={d.date} className="flex flex-1 flex-col items-center justify-end gap-1 h-full min-w-0">
+                      <span className={`text-xs font-bold ${isPeak ? 'text-amber-200' : 'text-fuchsia-100'}`}>{num(d.waveHeightMax)}</span>
+                      <div
+                        title={`${dayLabel(d.date, i)} ${dayDate(d.date)} — ${num(d.waveHeightMax)} m`}
+                        className={`w-full max-w-14 rounded-t-lg ${isPeak ? 'bg-gradient-to-t from-amber-500 to-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.35)]' : 'bg-gradient-to-t from-purple-500/85 to-pink-400'}`}
+                        style={{ height: `${Math.max(6, ((d.waveHeightMax ?? 0) / dailyPeak) * 72)}%` }}
+                      />
+                      <span className={`text-[11px] font-semibold ${isPeak ? 'text-amber-200' : 'text-purple-100'}`}>{dayLabel(d.date, i)}</span>
+                      <span className="text-[10px] text-purple-200/75">{dayDate(d.date)}</span>
                     </div>
                   );
                 })}
