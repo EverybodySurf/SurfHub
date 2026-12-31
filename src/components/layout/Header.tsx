@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ThemeToggleButton } from '@/components/theme/theme-toggle-button';
 import type { Session } from '@supabase/supabase-js';
 import { LanguageToggle, useLanguage } from '@/lib/i18n';
+import { OfflineDownloadMenuRow } from '@/components/layout/OfflineDownload';
 
 export function Header() {
   const { t } = useLanguage();
@@ -204,6 +205,11 @@ export function Header() {
                 );
               })}
             </nav>
+
+            {/* Take SurfHub offline — slim row, synced with footer pill */}
+            <div className="mt-4 border-t border-border/20 pt-3">
+              <OfflineDownloadMenuRow />
+            </div>
 
             {/* Theme toggle & auth actions inside dropdown */}
             <div className="flex flex-col gap-3 mt-6 pt-6 border-t border-border/20">

@@ -1,5 +1,6 @@
 import { Waves } from 'lucide-react';
 import { LanguageToggle, T } from '@/lib/i18n';
+import { OfflineDownloadFooterPill } from '@/components/layout/OfflineDownload';
 
 export function Footer() {
   return (
@@ -14,6 +15,7 @@ export function Footer() {
         <p className="text-sm text-muted-foreground">
           <T k="footer.tagline" />
         </p>
+        <OfflineDownloadFooterPill />
         <LanguageToggle className="text-muted-foreground" dropUp />
       </div>
     </footer>
