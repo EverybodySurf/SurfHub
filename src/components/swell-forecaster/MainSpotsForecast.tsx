@@ -15,6 +15,7 @@ import {
   ArrowRight, CloudRain, Droplets, Mic, RotateCcw, Search, Waves, Wind,
 } from 'lucide-react';
 import { localeFor, useLanguage } from '@/lib/i18n';
+import { useReportToday } from '@/lib/report-date';
 import { directoryEntries, normalize } from '@/lib/directory';
 import { parseReportSpot } from '@/components/home/HomeSurfReports';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
@@ -68,6 +69,7 @@ function guadeloupeToday(offsetDays = 0): string {
 
 export function MainSpotsForecast() {
   const { t, lang } = useLanguage();
+  const todayLabel = useReportToday(lang);
   const router = useRouter();
   const [reports, setReports] = useState<MainSpotReport[] | null>(null);
   const [error, setError] = useState(false);
@@ -127,7 +129,7 @@ export function MainSpotsForecast() {
     <div className="mx-auto w-full max-w-6xl">
       <div className="text-center">
         <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
-          {t('reports.eyebrow')}
+          {t('reports.eyebrow')}{todayLabel ? ` · ${todayLabel}` : ''}
         </p>
         <h2 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
           {t('reports.mainTitle')}

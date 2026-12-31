@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Mic, Search, Waves } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
+import { useReportToday } from '@/lib/report-date';
 import { directoryEntries, normalize } from '@/lib/directory';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
@@ -43,7 +44,8 @@ const fmt = (v: number | null, digits = 1) =>
   v == null ? '—' : v.toFixed(digits);
 
 export function HomeSurfReports() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const todayLabel = useReportToday(lang);
   const router = useRouter();
   const [spotQuery, setSpotQuery] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -103,7 +105,7 @@ export function HomeSurfReports() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-300">
-            {t('reports.eyebrow')}
+            {t('reports.eyebrow')}{todayLabel ? ` · ${todayLabel}` : ''}
           </p>
           <h2 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
             {t('reports.title')}

@@ -16,6 +16,7 @@ import { fetchSwellForecastAction } from '@/app/swell-forecaster/actions';
 import { resolveSpot } from '@/lib/spot-match';
 import { matchGlobalSpot, globalSurfSpots } from '@/lib/global-spots';
 import { useLanguage } from '@/lib/i18n';
+import { formatUpdatedAt } from '@/lib/report-date';
 import { VoiceSearchButton } from '@/components/search/VoiceSearchButton';
 import { ReportStatus, type ReportStatusState } from '@/components/search/ReportStatus';
 import { parseReportSpot } from '@/components/home/HomeSurfReports';
@@ -89,10 +90,12 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
   const [forecast, setForecast] = useState<ForecastData | null>(sharedForecast || null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingSpot, setLoadingSpot] = useState('');
-  const [searchDateTime, setSearchDateTime] = useState<string | null>(null);
+  // Kept as a Date so the hero "Updated" line can show date + time
+  // and reformat live on language switch (Luis, 2026-12-31).
+  const [searchAt, setSearchAt] = useState<Date | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<{ query: string; names: string[] } | null>(null);
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [voiceStatus, setVoiceStatus] = useState<ReportStatusState | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -137,7 +140,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
       if (result.error) {
         setSearchError(result.error);
       } else if (result.data) {
-        setSearchDateTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        setSearchAt(new Date());
         setForecast(result.data as ForecastData);
         try { localStorage.setItem('surfhub-last-forecast', JSON.stringify({ at: new Date().toISOString(), location: searchLocation, data: result.data })); } catch {}
         onForecastChange?.(result.data, searchLocation);
@@ -149,7 +152,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
         if (raw) {
           const saved = JSON.parse(raw);
           setForecast(saved.data as ForecastData);
-          setSearchDateTime(new Date(saved.at).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }));
+          setSearchAt(new Date(saved.at));
           setSearchError(null);
           return;
         }
@@ -293,7 +296,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
                 </h2>
                 <p className="mt-1 text-sm text-teal-100/90">
                   {resolved?.region ? (['Grande-Terre','Basse-Terre'].includes(resolved.region) ? `${resolved.region}, Guadeloupe` : resolved.region) : 'Guadeloupe'}
-                  {searchDateTime ? ` · ${t('reports.updated', { time: searchDateTime })}` : ''}
+                  {searchAt ? ` · ${t('reports.updated', { time: formatUpdatedAt(searchAt, lang) })}` : ''}
                 </p>
                 {resolved?.corrected && (
                   <p className="mt-1 text-sm text-teal-50/85">{t('reports.showing', { spot: spotName, query: resolved.query })}</p>
