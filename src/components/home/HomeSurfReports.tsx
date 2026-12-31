@@ -115,7 +115,7 @@ export function HomeSurfReports() {
           </p>
         </div>
         <Link
-          href="/swell-forecaster"
+          href="/swell-forecaster?view=main"
           className="inline-flex items-center gap-1.5 rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow transition hover:bg-teal-500"
         >
           {t('reports.fullForecast')} <ArrowRight className="h-4 w-4" />

@@ -1,9 +1,10 @@
 'use client';
 
 import SwellForecastClient from '@/components/swell-forecaster/SwellForecastClient';
+import { MainSpotsForecast } from '@/components/swell-forecaster/MainSpotsForecast';
 import { BarChart3, MessageSquareText, Cloud } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
 
 export default function SwellForecasterPage() {
@@ -11,12 +12,37 @@ export default function SwellForecasterPage() {
   const [hasForecast, setHasForecast] = useState(false);
   const [sharedForecast, setSharedForecast] = useState(null);
   const [sharedLocation, setSharedLocation] = useState('');
+  // Luis, 2026-12-30: "Full forecast" (and the nav Surf Reports link,
+  // which used to land on an empty search) opens the extended
+  // forecast for the four main spots. ?spot=X keeps the single-spot
+  // report exactly as before. Read client-side like SwellForecastClient
+  // does, avoiding useSearchParams Suspense pitfalls. Starts null so
+  // neither view flashes before the param is known.
+  const [view, setView] = useState<'main' | 'spot' | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const spot = params.get('spot') || params.get('q') || params.get('location');
+    setView(spot && params.get('view') !== 'main' ? 'spot' : 'main');
+  }, []);
 
   const handleForecastChange = (forecast: any, location: string) => {
     setSharedForecast(forecast);
     setSharedLocation(location);
     setHasForecast(!!forecast);
   };
+
+  if (view === null) {
+    return <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12" aria-hidden />;
+  }
+
+  if (view === 'main') {
+    return (
+      <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12">
+        <MainSpotsForecast />
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12">
@@ -50,19 +76,19 @@ export default function SwellForecasterPage() {
               {t('reports.extended')}
             </TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="current">
-            <SwellForecastClient 
-              activeTab="current" 
+            <SwellForecastClient
+              activeTab="current"
               sharedForecast={sharedForecast}
               sharedLocation={sharedLocation}
               onForecastChange={handleForecastChange}
             />
           </TabsContent>
-          
+
           <TabsContent value="forecast">
-            <SwellForecastClient 
-              activeTab="forecast" 
+            <SwellForecastClient
+              activeTab="forecast"
               sharedForecast={sharedForecast}
               sharedLocation={sharedLocation}
               onForecastChange={handleForecastChange}
