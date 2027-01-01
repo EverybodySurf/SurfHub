@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
+import { guideDetails, type GuideDetails } from './guide-details';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Waves, HeartHandshake, Leaf, ShieldAlert, BookOpen, MessagesSquare } from 'lucide-react';
@@ -422,10 +424,47 @@ const sources = [
   { label: 'Que faire en Guadeloupe — Karukera Surf Club, founded 1985', href: 'https://www.quefaireenguadeloupe.fr/en/activites?commune=Le%20Moule' },
 ];
 
+
+// Tappable terms: [[key:display]] in guide-details copy. Tap toggles a
+// one-line definition inline under the paragraph (no separate dictionary).
+function DetailParagraph({ text, details }: { text: string; details: GuideDetails }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const parts = text.split(/(\[\[[a-z]+:[^\]]+\]\])/g);
+  const term = open ? details.terms[open] : null;
+  return (
+    <div>
+      <p className="leading-relaxed text-muted-foreground">
+        {parts.map((part, i) => {
+          const m = part.match(/^\[\[([a-z]+):([^\]]+)\]\]$/);
+          if (!m || !details.terms[m[1]]) return <span key={i}>{part}</span>;
+          const key = m[1];
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-expanded={open === key}
+              onClick={() => setOpen(open === key ? null : key)}
+              className="font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4 transition hover:text-primary"
+            >
+              {m[2]}
+            </button>
+          );
+        })}
+      </p>
+      {term && (
+        <p className="mt-2 rounded-xl bg-primary/10 px-4 py-3 text-sm leading-relaxed" role="note">
+          <span className="font-bold">{term.label}</span> — {term.def}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SurfGuide() {
   const { lang } = useLanguage();
   // Guide body follows the site language (globe menu); EN fallback.
   const t = content[lang] ?? content.en;
+  const details = guideDetails[lang] ?? guideDetails.en;
   return (
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-24">
       <div className="flex items-start justify-between gap-4">
@@ -441,6 +480,27 @@ export function SurfGuide() {
           <p className="mt-1 font-semibold leading-snug">{t.short}</p>
         </div>
       </div>
+
+      <section className="mt-12">
+        <h2 className="flex items-center gap-2 text-2xl font-bold">
+          <Waves className="h-6 w-6 text-primary" /> {details.title}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">{details.hint}</p>
+        <div className="mt-5 space-y-4">
+          {details.sections.map((s, idx) => (
+            <article key={s.title} className="rounded-3xl border bg-card p-6 shadow-sm sm:p-7">
+              <h3 className="flex items-baseline gap-3 text-xl font-bold">
+                <span className="text-primary">{idx + 1}.</span> {s.title}
+              </h3>
+              <div className="mt-3 space-y-3">
+                {s.paras.map((para) => (
+                  <DetailParagraph key={para.slice(0, 32)} text={para} details={details} />
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {t.sections.map((s) => (
         <section key={s.title} className="mt-12">
