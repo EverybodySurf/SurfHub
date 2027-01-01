@@ -208,7 +208,7 @@ export default function SwellForecastClient({ activeTab, sharedForecast, sharedL
           />
         </span>
       </div>
-      <Button type="submit" disabled={isLoading} className="bg-gradient-to-r from-teal-500 to-cyan-600 text-white hover:from-teal-600 hover:to-cyan-700">
+      <Button type="submit" disabled={isLoading} className="bg-gradient-to-r from-pink-400 to-purple-500 text-white hover:from-pink-500 hover:to-purple-600">
         {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
         <span className="ml-2">{t('reports.go')}</span>
       </Button>

@@ -156,7 +156,7 @@ export function HomeSurfReports() {
           />
           <button
             type="submit"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow transition hover:bg-teal-500"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-400 to-purple-500 px-4 py-2 text-sm font-semibold text-white shadow transition hover:from-pink-500 hover:to-purple-600"
           >
             {t('reports.go')} <ArrowRight className="h-4 w-4" />
           </button>
