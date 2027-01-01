@@ -526,6 +526,13 @@ export function SurfGuide() {
         </section>
       ))}
 
+      {/* Paddle Out prototype (Luis, 2027-01-01): guide rules, playable. */}
+      <p className="mt-12 text-center">
+        <Link href="/paddle-out" className="inline-flex items-center gap-2 rounded-full border-2 border-pink-400/60 px-5 py-2.5 font-bold text-pink-600 transition hover:bg-pink-50 active:scale-95 dark:text-pink-300 dark:hover:bg-pink-950/40">
+          <Waves className="h-5 w-5" /> Paddle Out — play level 1: point break
+        </Link>
+      </p>
+
       {SHOW_HISTORY && (
       <section className="mt-14 rounded-3xl bg-muted/60 p-6 sm:p-8">
         <h2 className="flex items-center gap-2 text-2xl font-bold">
