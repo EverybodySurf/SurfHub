@@ -141,13 +141,13 @@ export default function SurfMapSection({ onOverlayOpenChange }: {
           )}>
             {hasActiveFilters && (
               <button onClick={clearAllFilters}
-                className="bg-gradient-to-br from-emerald-300/35 via-teal-300/35 to-cyan-400/35 backdrop-blur-md border border-white/40 text-white [text-shadow:0_1px_2px_rgba(0,70,70,0.45)] text-xs font-medium px-3 py-1.5 rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(8,120,110,0.35)] hover:from-emerald-300/50 hover:via-teal-300/50 hover:to-cyan-400/50 transition-all active:scale-95"
+                className="bg-gradient-to-br from-emerald-300/60 via-teal-300/60 to-cyan-400/60 backdrop-blur-md border border-white/40 text-white [text-shadow:0_1px_2px_rgba(0,70,70,0.55)] text-xs font-medium px-3 py-1.5 rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(8,120,110,0.35)] hover:from-emerald-300/75 hover:via-teal-300/75 hover:to-cyan-400/75 transition-all active:scale-95"
               >
                 Clear filters
               </button>
             )}
             <button onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-label="Open map filters"
-              className="relative h-14 w-14 rounded-full bg-gradient-to-br from-emerald-300/35 via-teal-300/35 to-cyan-400/35 hover:from-emerald-300/50 hover:via-teal-300/50 hover:to-cyan-400/50 backdrop-blur-md border border-white/40 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_24px_rgba(8,80,90,0.40)] flex items-center justify-center active:scale-95 transition-all shrink-0"
+              className="relative h-14 w-14 rounded-full bg-gradient-to-br from-emerald-300/60 via-teal-300/60 to-cyan-400/60 hover:from-emerald-300/75 hover:via-teal-300/75 hover:to-cyan-400/75 backdrop-blur-md border border-white/40 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_24px_rgba(8,80,90,0.40)] flex items-center justify-center active:scale-95 transition-all shrink-0"
             >
               <SlidersHorizontal className="h-6 w-6 [filter:drop-shadow(0_1px_2px_rgba(0,60,60,0.55))]" />
               {hasActiveFilters && (
@@ -330,7 +330,7 @@ function FilterSheet({
           <input
             type="text" placeholder="Search spots, cafes, shops..."
             value={searchQuery} onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-9 pr-8 py-2.5 text-sm rounded-xl border border-border bg-muted/50 focus:outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/50"
+            className="w-full pl-9 pr-8 py-2.5 text-sm rounded-xl border border-border bg-muted/50 focus:outline-none focus:ring-2 focus:ring-cyan-400/30 focus:border-cyan-400/75"
           />
           {searchQuery && (
             <button onClick={() => onSearchChange('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-muted">
