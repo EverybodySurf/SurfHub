@@ -461,6 +461,13 @@ function DetailParagraph({ text, details }: { text: string; details: GuideDetail
   );
 }
 
+// Luis, 2027-01-01: start with the first part, add more step by step.
+// Only "In the lineup" (sections[0]) renders for now; the sections below
+// it and the history block keep their data/i18n and return by raising
+// VISIBLE_SECTIONS / flipping SHOW_HISTORY.
+const VISIBLE_SECTIONS = 1;
+const SHOW_HISTORY = false;
+
 export function SurfGuide() {
   const { lang } = useLanguage();
   // Guide body follows the site language (globe menu); EN fallback.
@@ -503,7 +510,7 @@ export function SurfGuide() {
         </div>
       </section>
 
-      {t.sections.map((s) => (
+      {t.sections.slice(0, VISIBLE_SECTIONS).map((s) => (
         <section key={s.title} className="mt-12">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
             <s.icon className="h-6 w-6 text-primary" /> {s.title}
@@ -519,6 +526,7 @@ export function SurfGuide() {
         </section>
       ))}
 
+      {SHOW_HISTORY && (
       <section className="mt-14 rounded-3xl bg-muted/60 p-6 sm:p-8">
         <h2 className="flex items-center gap-2 text-2xl font-bold">
           <BookOpen className="h-6 w-6 text-primary" /> {t.historyTitle}
@@ -543,6 +551,7 @@ export function SurfGuide() {
           </Link>
         </div>
       </section>
+      )}
     </main>
   );
 }
