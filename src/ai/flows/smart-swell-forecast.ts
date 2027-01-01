@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { OpenMeteoMarineService } from '@/lib/marine/openmeteo-service';
 import { resolveSpot, differsFromQuery } from '@/lib/spot-match';
+import { matchGlobalSpot } from '@/lib/global-spots';
 
 // Unified input schema (supports all forecasters)
 const SmartForecastInputSchema = z.object({
@@ -149,11 +150,30 @@ async function geocode(location: string): Promise<ResolvedPlace> {
     };
   }
 
+  // Known world breaks next — the geocoder indexes towns, not breaks,
+  // so "Trestles Beach" / "Pipeline" return nothing there (Luis,
+  // 2026-12-30). Registry coords are the break itself.
+  const global = matchGlobalSpot(location);
+  if (global) {
+    return {
+      lat: global.lat, lon: global.lon, name: global.name,
+      region: global.region,
+      corrected: differsFromQuery(location, global.name),
+      suggestions,
+    };
+  }
+
   // Open-Meteo geocoding; retry with progressively shorter queries
-  // ("Le Moule Guadeloupe" -> "Le Moule").
-  const words = location.split(/\s+/);
-  for (let n = words.length; n >= 1; n--) {
-    const query = words.slice(0, n).join(' ');
+  // ("Le Moule Guadeloupe" -> "Le Moule") and generic-word-stripped
+  // variants ("Trestles Beach" -> "Trestles").
+  const stripped = location.replace(/\b(beach|break|surf|plage)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const variants = [...new Set([location, stripped])].filter(Boolean);
+  const queries: string[] = [];
+  for (const v of variants) {
+    const words = v.split(/\s+/);
+    for (let n = words.length; n >= 1; n--) queries.push(words.slice(0, n).join(' '));
+  }
+  for (const query of [...new Set(queries)]) {
     const res = await fetch(
       `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`,
       { signal: AbortSignal.timeout(10000) }
@@ -216,7 +236,7 @@ export async function smartSwellForecastFlow(
     `at ${w.primarySwellPeriod.toFixed(0)}s, sea ${conditions.weather.temperature.toFixed(0)}°C.`;
   const deterministic =
     score >= 6
-      ? 'Worth paddling out — organized swell with manageable wind-sea.'
+      ? 'Worth paddling out — organized swell with manageable wind and sea conditions.'
       : score >= 4
         ? 'Surfable, but keep expectations modest; check the tide window.'
         : 'Weak or messy today — better for a swim, a paddle, or tomorrow.';
