@@ -2,6 +2,7 @@
 // embedded as a data URI because snapshot pushes carry UTF-8 text only.
 // Source file: public/hero/guide-hero.webp (same bytes).
 export const guideHeroSrc =
+  'data:image/webp;base64,' +
   'UklGRmKUAgBXRUJQVlA4IFaUAgBw6gmdASqABzkDPm00lkekIyIpJvSqISANiWdL288/q311acSGchINvM2dXpz0qMtjf7jlH+C7tf8zwyvWf9j0nX/J4Vfc' +
   'v+p1PeWL00M3iZvp9YX13/DN2PVd5r44esDlUeu5q/zv/D5sPS1/P/+B7CH7AekP/8e0L+melH+v/+b1vfOf9Hj0/vWj/9/qq9ON/YPV10tL4J/9/Q18l+7P' +
   'gz+a/Uv8//Ef6j3kf5PM38T/n+Yv9V/en/H/a+k37ZeKvx5+rvYL9d/f97Y32P7e+C5rP/D/cX2DveP8B+1nrWTffqb+3//PcH/tv+1/cL3n7/v+X6gvkz/8' +
