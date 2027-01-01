@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import { guideDetails, type GuideDetails } from './guide-details';
+import { guideHeroSrc } from './guide-hero';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Waves, HeartHandshake, Leaf, ShieldAlert, BookOpen, MessagesSquare } from 'lucide-react';
@@ -474,7 +475,7 @@ export function SurfGuide() {
       <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{t.intro}</p>
 
       <div className="relative mt-8 aspect-[21/9] overflow-hidden rounded-3xl shadow-lg">
-        <Image src="/hero/hero-03.webp" alt="Surfing in Guadeloupe" fill priority sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover object-[center_82%]" />
+        <Image src={guideHeroSrc} alt="Surfing in Guadeloupe" fill priority unoptimized sizes="(max-width: 1024px) 100vw, 1024px" className="object-cover object-center" />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-5 pt-14 text-white">
           <p className="text-xs font-semibold uppercase tracking-widest text-white/85">{t.shortTitle}</p>
           <p className="mt-1 font-semibold leading-snug">{t.short}</p>

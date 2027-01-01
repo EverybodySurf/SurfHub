@@ -7,6 +7,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Waves, HeartHandshake, Leaf, ShieldAlert } from 'lucide-react';
 import { useLanguage, type I18nKey } from '@/lib/i18n';
+import { guideHeroSrc } from './guide-hero';
 
 const highlights: { icon: typeof Waves; label: I18nKey; text: I18nKey }[] = [
   { icon: Waves, label: 'guide.hl1.label', text: 'guide.hl1.text' },
@@ -26,12 +27,13 @@ export function HomeGuideTeaser() {
       >
         <div className="relative aspect-[16/10] sm:aspect-[21/9]">
           <Image
-            src="/hero/hero-03.webp"
+            src={guideHeroSrc}
+            unoptimized
             alt="Surfing in Guadeloupe"
             fill
             loading="lazy"
             sizes="(max-width: 1280px) 100vw, 1152px"
-            className="object-cover object-[center_85%] transition duration-700 group-hover:scale-105 sm:object-[center_82%]"
+            className="object-cover object-[center_70%] transition duration-700 group-hover:scale-105 sm:object-center"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/10" />
           <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
