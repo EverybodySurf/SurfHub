@@ -1,12 +1,47 @@
 'use client';
 
 import SwellForecastClient from '@/components/swell-forecaster/SwellForecastClient';
+import { MainSpotsForecast } from '@/components/swell-forecaster/MainSpotsForecast';
 import { BarChart3, MessageSquareText, Cloud } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n';
 
-export default function SwellForecasterPage() {
+/**
+ * Luis, 2026-12-30: "Full forecast" (and the nav Surf Reports link,
+ * which used to land on an empty search) opens the extended forecast
+ * for the four main spots. ?spot=X keeps the single-spot report
+ * exactly as before.
+ *
+ * The view is DERIVED from useSearchParams on every render — not read
+ * once on mount. Same-route navigation (?view=main → ?spot=Le Moule
+ * via a card tap, spot → bare via nav, browser back) does not remount
+ * this page in the App Router, so a mount-only read left the old view
+ * on screen and tapping a spot looked like a refresh (Luis hit this
+ * minutes after the four-spot view shipped to staging).
+ */
+function SwellForecasterInner() {
+  const params = useSearchParams();
+  const spot = params.get('spot') || params.get('q') || params.get('location');
+  const view = spot && params.get('view') !== 'main' ? 'spot' : 'main';
+
+  if (view === 'main') {
+    return (
+      <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12">
+        <MainSpotsForecast />
+      </div>
+    );
+  }
+
+  // Keyed by spot: arriving from the four-spot view, switching spot
+  // param, or going back/forward remounts the single-spot subtree
+  // fresh, so SwellForecastClient auto-searches the new spot and no
+  // previous spot's shared forecast bleeds through.
+  return <SpotForecast key={spot ?? ''} />;
+}
+
+function SpotForecast() {
   const { t } = useLanguage();
   const [hasForecast, setHasForecast] = useState(false);
   const [sharedForecast, setSharedForecast] = useState(null);
@@ -50,19 +85,19 @@ export default function SwellForecasterPage() {
               {t('reports.extended')}
             </TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="current">
-            <SwellForecastClient 
-              activeTab="current" 
+            <SwellForecastClient
+              activeTab="current"
               sharedForecast={sharedForecast}
               sharedLocation={sharedLocation}
               onForecastChange={handleForecastChange}
             />
           </TabsContent>
-          
+
           <TabsContent value="forecast">
-            <SwellForecastClient 
-              activeTab="forecast" 
+            <SwellForecastClient
+              activeTab="forecast"
               sharedForecast={sharedForecast}
               sharedLocation={sharedLocation}
               onForecastChange={handleForecastChange}
@@ -71,5 +106,17 @@ export default function SwellForecasterPage() {
         </Tabs>
       </div>
     </div>
+  );
+}
+
+export default function SwellForecasterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container mx-auto px-4 pt-24 md:pt-28 pb-8 md:pb-12" aria-hidden />
+      }
+    >
+      <SwellForecasterInner />
+    </Suspense>
   );
 }

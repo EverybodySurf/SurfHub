@@ -65,6 +65,13 @@ const en = {
   'map.gestureHint': 'Use two fingers to move the map',
   'offline.pill': 'You are offline — map, guide and directory still work',
   'offline.install': 'Install SurfHub',
+  'offline.take': 'Take SurfHub offline',
+  'offline.wholeSite': 'Whole site · ~{size}',
+  'offline.downloading': 'Downloading… {pct}%',
+  'offline.saved': 'Saved · {date}',
+  'offline.update': 'Update offline copy',
+  'offline.retry': 'Download failed — tap to retry',
+  'offline.unsupported': 'Offline download not supported here',
 
   // Search + feed
   'search.listening': 'Listening…',
@@ -150,16 +157,16 @@ const en = {
 
   // Guide teaser
   'guide.teaserEyebrow': 'The Social Surf Guide',
-  'guide.teaserTitle': 'Surf like a guest. Leave like family.',
+  'guide.teaserTitle': 'The unwritten rules of surfing.',
   'guide.teaserText':
-    'The unwritten rules, written with love — lineup etiquette, local priority, stewardship, safety, and a short documented history of surfing in Guadeloupe.',
+    'Learn the ropes, stay safe, meet the people, make friends — so we can all enjoy the magic.',
   'guide.read': 'Read the guide',
   'guide.openAria': 'Open the Social Surf Guide',
   'guide.shortVersion': 'The short version: ',
   'guide.short':
     'Closest to the peak has priority · No drop-ins, no snaking · Paddle wide · Watch a set first · Say bonjour · Leave it cleaner · Know your limits',
   'guide.hl1.label': 'Lineup etiquette',
-  'guide.hl1.text': 'Closest to the peak has priority. No drop-ins, no snaking.',
+  'guide.hl1.text': 'Closest to the peak has priority. Locals have extra priority — it\'s their home wave.',
   'guide.hl2.label': 'Local priority',
   'guide.hl2.text': 'Respect earned, waves shared. Say bonjour.',
   'guide.hl3.label': 'Stewardship',
@@ -176,6 +183,7 @@ const en = {
   'reports.searchPlaceholder': 'Search a spot — try “Le Moule”, or say “surf report Petit Havre”',
   'reports.searchAria': 'Search a surf spot for its report',
   'reports.go': 'Report',
+  'reports.viewReport': 'View report',
   'reports.fullForecast': 'Full forecast',
   'reports.loading': 'Loading…',
   'reports.unavailable': 'Conditions unavailable',
@@ -270,6 +278,16 @@ const en = {
   "reports.tomorrow": "Tomorrow",
   "reports.hourlyChart": "Hourly wave height (m) — next 48h, every 3 hours",
   "reports.extendedUnavailable": "Extended data unavailable right now — current conditions still apply.",
+  "reports.peak": "Peak {h} m · {when}",
+  "reports.hourByHour": "Hour by hour",
+  "reports.dailyChart": "Daily wave height (m) — next 7 days",
+  "reports.peakDay": "Peak day {h} m · {when}",
+  "reports.mainTitle": "Main spots — extended forecast",
+  "reports.mainSubtitle": "The four home breaks, now and the week ahead — plus 40 of the world's best-known breaks, from Trestles to Teahupo'o. Search any spot for its full report.",
+  "reports.mainError": "Couldn't load the forecast. Check your connection and try again.",
+  "reports.retry": "Try again",
+  "reports.openSpotReport": "Open the full report for {spot}",
+  "reports.waveMax": "max",
   'voice.unsupported': "Voice search isn't supported in this browser",
   'voice.start': 'Start voice search',
   'voice.stop': 'Stop voice search',
@@ -307,6 +325,13 @@ const fr: Record<I18nKey, string> = {
   'map.gestureHint': 'Utilisez deux doigts pour déplacer la carte',
   'offline.pill': 'Hors ligne — carte, guide et annuaire restent disponibles',
   'offline.install': 'Installer SurfHub',
+  'offline.take': 'Emporter SurfHub hors ligne',
+  'offline.wholeSite': 'Tout le site · ~{size}',
+  'offline.downloading': 'Téléchargement… {pct} %',
+  'offline.saved': 'Enregistré · {date}',
+  'offline.update': 'Mettre à jour la copie hors ligne',
+  'offline.retry': 'Échec du téléchargement — touchez pour réessayer',
+  'offline.unsupported': 'Téléchargement hors ligne non pris en charge ici',
 
   'search.listening': 'Écoute…',
   'search.placeholder': 'Chercher des vidéos, ou « surf report Le Moule »...',
@@ -389,16 +414,16 @@ const fr: Record<I18nKey, string> = {
   'fact.Hours': 'Horaires',
 
   'guide.teaserEyebrow': 'Le Guide Social du Surf',
-  'guide.teaserTitle': 'Surfe comme un invité. Pars comme la famille.',
+  'guide.teaserTitle': 'Les règles non écrites du surf.',
   'guide.teaserText':
-    "Les règles non écrites, écrites avec amour — étiquette du line-up, priorité locale, soin du lieu, sécurité, et une courte histoire documentée du surf en Guadeloupe.",
+    "Apprends les codes, surfe en sécurité, rencontre les gens, fais-toi des amis — pour qu'on profite tous de la magie.",
   'guide.read': 'Lire le guide',
   'guide.openAria': 'Ouvrir le Guide Social du Surf',
   'guide.shortVersion': 'La version courte : ',
   'guide.short':
     "Priorité au plus proche du pic · Pas de drop-in, pas de snake · Rame au large · Observe une série d'abord · Dis bonjour · Laisse plus propre · Connais tes limites",
   'guide.hl1.label': 'Étiquette du line-up',
-  'guide.hl1.text': 'Priorité au plus proche du pic. Pas de drop-in, pas de snake.',
+  'guide.hl1.text': 'Priorité au plus proche du pic. Les locaux ont une priorité en plus — c\'est leur vague, chez eux.',
   'guide.hl2.label': 'Priorité locale',
   'guide.hl2.text': 'Respect mérité, vagues partagées. Dis bonjour.',
   'guide.hl3.label': 'Soin du lieu',
@@ -414,6 +439,7 @@ const fr: Record<I18nKey, string> = {
   'reports.searchPlaceholder': 'Cherche un spot — essaie « Le Moule », ou dis « surf report Petit Havre »',
   'reports.searchAria': 'Chercher un spot pour son rapport de surf',
   'reports.go': 'Rapport',
+  'reports.viewReport': 'Voir le rapport',
   'reports.fullForecast': 'Prévisions complètes',
   'reports.loading': 'Chargement…',
   'reports.unavailable': 'Conditions indisponibles',
@@ -506,6 +532,16 @@ const fr: Record<I18nKey, string> = {
   "reports.tomorrow": "Demain",
   "reports.hourlyChart": "Hauteur des vagues par heure (m) — 48 h, toutes les 3 heures",
   "reports.extendedUnavailable": "Données étendues indisponibles — les conditions actuelles restent valables.",
+  "reports.peak": "Pic {h} m · {when}",
+  "reports.hourByHour": "Heure par heure",
+  "reports.dailyChart": "Hauteur des vagues par jour (m) — 7 prochains jours",
+  "reports.peakDay": "Jour de pic {h} m · {when}",
+  "reports.mainTitle": "Spots principaux — prévisions étendues",
+  "reports.mainSubtitle": "Les quatre spots maison, maintenant et la semaine à venir — plus 40 des breaks les plus connus au monde, de Trestles à Teahupo'o. Cherche n'importe quel spot pour son rapport complet.",
+  "reports.mainError": "Impossible de charger les prévisions. Vérifie ta connexion et réessaie.",
+  "reports.retry": "Réessayer",
+  "reports.openSpotReport": "Ouvrir le rapport complet de {spot}",
+  "reports.waveMax": "max",
   'voice.unsupported': "La recherche vocale n'est pas prise en charge par ce navigateur",
   'voice.start': 'Démarrer la recherche vocale',
   'voice.stop': 'Arrêter la recherche vocale',
@@ -540,6 +576,13 @@ const es: Record<I18nKey, string> = {
   "map.gestureHint": "Usa dos dedos para mover el mapa",
   "offline.pill": "Sin conexión: el mapa, la guía y el directorio siguen funcionando",
   "offline.install": "Instalar SurfHub",
+  "offline.take": "Llevar SurfHub sin conexión",
+  "offline.wholeSite": "Todo el sitio · ~{size}",
+  "offline.downloading": "Descargando… {pct}%",
+  "offline.saved": "Guardado · {date}",
+  "offline.update": "Actualizar la copia sin conexión",
+  "offline.retry": "Descarga fallida: toque para reintentar",
+  "offline.unsupported": "Descarga sin conexión no compatible aquí",
   "search.listening": "Escuchando…",
   "search.placeholder": "Busca vídeos, o \"surf report Le Moule\"...",
   "search.aria": "Buscar vídeos de surf, o surf report más un spot",
@@ -617,14 +660,14 @@ const es: Record<I18nKey, string> = {
   "fact.From the spot": "Desde el spot",
   "fact.Hours": "Horario",
   "guide.teaserEyebrow": "La Guía Social del Surf",
-  "guide.teaserTitle": "Surfea como invitado. Vete como familia.",
-  "guide.teaserText": "Las reglas no escritas, escritas con amor — etiqueta en el line-up, prioridad local, cuidado del lugar, seguridad y una breve historia documentada del surf en Guadalupe.",
+  "guide.teaserTitle": "Las reglas no escritas del surf.",
+  "guide.teaserText": "Aprende las claves, surfea seguro, conoce a la gente, haz amigos — para que todos disfrutemos la magia.",
   "guide.read": "Leer la guía",
   "guide.openAria": "Abrir la Guía Social del Surf",
   "guide.shortVersion": "La versión corta: ",
   "guide.short": "Prioridad para quien está más cerca del pico · Sin drop-ins ni snake · Rema por fuera · Mira una serie primero · Di bonjour · Déjalo más limpio · Conoce tus límites",
   "guide.hl1.label": "Etiqueta en el line-up",
-  "guide.hl1.text": "Prioridad para quien está más cerca del pico. Sin drop-ins ni snake.",
+  "guide.hl1.text": "Prioridad para quien está más cerca del pico. Los locales tienen prioridad extra: es su ola, su casa.",
   "guide.hl2.label": "Prioridad local",
   "guide.hl2.text": "Respeto ganado, olas compartidas. Di bonjour.",
   "guide.hl3.label": "Cuidado del lugar",
@@ -639,6 +682,7 @@ const es: Record<I18nKey, string> = {
   "reports.searchPlaceholder": "Busca un spot — prueba \"Le Moule\", o di \"surf report Petit Havre\"",
   "reports.searchAria": "Buscar un spot para su informe",
   "reports.go": "Informe",
+  "reports.viewReport": "Ver informe",
   "reports.fullForecast": "Pronóstico completo",
   "reports.loading": "Cargando…",
   "reports.unavailable": "Condiciones no disponibles",
@@ -727,6 +771,18 @@ const es: Record<I18nKey, string> = {
   "reports.tomorrow": "Mañana",
   "reports.hourlyChart": "Altura de olas por hora (m) — 48 h, cada 3 horas",
   "reports.extendedUnavailable": "Datos extendidos no disponibles — las condiciones actuales siguen válidas.",
+  "reports.peak": "Pico {h} m · {when}",
+  "reports.hourByHour": "Hora a hora",
+  "reports.dailyChart": "Altura das ondas diária (m) — próximos 7 dias",
+  "reports.peakDay": "Dia de pico {h} m · {when}",
+  "reports.dailyChart": "Altura de olas diaria (m) — próximos 7 días",
+  "reports.peakDay": "Día pico {h} m · {when}",
+  "reports.mainTitle": "Spots principales — pronóstico extendido",
+  "reports.mainSubtitle": "Los cuatro spots de casa, ahora y la semana que viene — más 40 de los breaks más conocidos del mundo, de Trestles a Teahupo'o. Busca cualquier spot para ver su informe completo.",
+  "reports.mainError": "No se pudo cargar el pronóstico. Revisa tu conexión e inténtalo de nuevo.",
+  "reports.retry": "Intentar de nuevo",
+  "reports.openSpotReport": "Abrir el informe completo de {spot}",
+  "reports.waveMax": "máx",
   "voice.unsupported": "La búsqueda por voz no es compatible con este navegador",
   "voice.start": "Iniciar búsqueda por voz",
   "voice.stop": "Detener búsqueda por voz",
@@ -760,6 +816,13 @@ const pt: Record<I18nKey, string> = {
   "map.gestureHint": "Usa dois dedos para mover o mapa",
   "offline.pill": "Offline — mapa, guia e diretório continuam a funcionar",
   "offline.install": "Instalar SurfHub",
+  "offline.take": "Levar o SurfHub offline",
+  "offline.wholeSite": "Site inteiro · ~{size}",
+  "offline.downloading": "A descarregar… {pct}%",
+  "offline.saved": "Guardado · {date}",
+  "offline.update": "Atualizar a cópia offline",
+  "offline.retry": "Descarga falhou — toque para tentar de novo",
+  "offline.unsupported": "Descarga offline não suportada aqui",
   "search.listening": "A ouvir…",
   "search.placeholder": "Procura vídeos, ou \"surf report Le Moule\"...",
   "search.aria": "Procurar vídeos de surf, ou surf report mais um spot",
@@ -837,14 +900,14 @@ const pt: Record<I18nKey, string> = {
   "fact.From the spot": "Desde o spot",
   "fact.Hours": "Horário",
   "guide.teaserEyebrow": "O Guia Social do Surf",
-  "guide.teaserTitle": "Surfa como convidado. Sai como família.",
-  "guide.teaserText": "As regras não escritas, escritas com amor — etiqueta no line-up, prioridade local, cuidado com o lugar, segurança e uma breve história documentada do surf em Guadalupe.",
+  "guide.teaserTitle": "As regras não escritas do surf.",
+  "guide.teaserText": "Aprende as regras, surfa em segurança, conhece as pessoas, faz amigos — para todos aproveitarmos a magia.",
   "guide.read": "Ler o guia",
   "guide.openAria": "Abrir o Guia Social do Surf",
   "guide.shortVersion": "A versão curta: ",
   "guide.short": "Prioridade para quem está mais perto do pico · Sem drop-ins nem snake · Rema por fora · Vê uma série primeiro · Diz bonjour · Deixa mais limpo · Conhece os teus limites",
   "guide.hl1.label": "Etiqueta no line-up",
-  "guide.hl1.text": "Prioridade para quem está mais perto do pico. Sem drop-ins nem snake.",
+  "guide.hl1.text": "Prioridade para quem está mais perto do pico. Os locais têm prioridade extra — é a onda deles, a casa deles.",
   "guide.hl2.label": "Prioridade local",
   "guide.hl2.text": "Respeito ganho, ondas partilhadas. Diz bonjour.",
   "guide.hl3.label": "Cuidado com o lugar",
@@ -859,6 +922,7 @@ const pt: Record<I18nKey, string> = {
   "reports.searchPlaceholder": "Procura um spot — tenta \"Le Moule\", ou diz \"surf report Petit Havre\"",
   "reports.searchAria": "Procurar um spot para o seu relatório",
   "reports.go": "Relatório",
+  "reports.viewReport": "Ver relatório",
   "reports.fullForecast": "Previsão completa",
   "reports.loading": "A carregar…",
   "reports.unavailable": "Condições indisponíveis",
@@ -947,6 +1011,14 @@ const pt: Record<I18nKey, string> = {
   "reports.tomorrow": "Amanhã",
   "reports.hourlyChart": "Altura das ondas por hora (m) — 48 h, a cada 3 horas",
   "reports.extendedUnavailable": "Dados estendidos indisponíveis — as condições atuais continuam válidas.",
+  "reports.peak": "Pico {h} m · {when}",
+  "reports.hourByHour": "Hora a hora",
+  "reports.mainTitle": "Spots principais — previsão alargada",
+  "reports.mainSubtitle": "Os quatro spots de casa, agora e na próxima semana — mais 40 dos breaks mais conhecidos do mundo, de Trestles a Teahupo'o. Procura qualquer spot para o relatório completo.",
+  "reports.mainError": "Não foi possível carregar a previsão. Verifica a ligação e tenta de novo.",
+  "reports.retry": "Tentar de novo",
+  "reports.openSpotReport": "Abrir o relatório completo de {spot}",
+  "reports.waveMax": "máx",
   "voice.unsupported": "A pesquisa por voz não é suportada neste navegador",
   "voice.start": "Iniciar pesquisa por voz",
   "voice.stop": "Parar pesquisa por voz",
@@ -980,6 +1052,13 @@ const de: Record<I18nKey, string> = {
   "map.gestureHint": "Mit zwei Fingern die Karte bewegen",
   "offline.pill": "Offline — Karte, Guide und Verzeichnis funktionieren weiter",
   "offline.install": "SurfHub installieren",
+  "offline.take": "SurfHub offline mitnehmen",
+  "offline.wholeSite": "Gesamte Seite · ~{size}",
+  "offline.downloading": "Download läuft… {pct} %",
+  "offline.saved": "Gespeichert · {date}",
+  "offline.update": "Offline-Kopie aktualisieren",
+  "offline.retry": "Download fehlgeschlagen — tippen zum Wiederholen",
+  "offline.unsupported": "Offline-Download hier nicht unterstützt",
   "search.listening": "Höre zu…",
   "search.placeholder": "Videos suchen, oder \"surf report Le Moule\"...",
   "search.aria": "Surfvideos suchen, oder surf report plus Spot",
@@ -1057,14 +1136,14 @@ const de: Record<I18nKey, string> = {
   "fact.From the spot": "Vom Spot",
   "fact.Hours": "Öffnungszeiten",
   "guide.teaserEyebrow": "Der Social Surf Guide",
-  "guide.teaserTitle": "Surfe wie ein Gast. Geh wie Familie.",
-  "guide.teaserText": "Die ungeschriebenen Regeln, mit Liebe aufgeschrieben — Line-up-Etikette, Local-Priorität, Sorgfalt, Sicherheit und eine kurze dokumentierte Geschichte des Surfens in Guadeloupe.",
+  "guide.teaserTitle": "Die ungeschriebenen Regeln des Surfens.",
+  "guide.teaserText": "Lerne die Regeln, surfe sicher, lerne die Leute kennen, finde Freunde — damit wir alle die Magie genießen können.",
   "guide.read": "Guide lesen",
   "guide.openAria": "Den Social Surf Guide öffnen",
   "guide.shortVersion": "Die Kurzversion: ",
   "guide.short": "Am nächsten zum Peak hat Priorität · Keine Drop-ins, kein Snake · Weit außen paddeln · Erst ein Set beobachten · Bonjour sagen · Sauberer hinterlassen · Kenne deine Grenzen",
   "guide.hl1.label": "Line-up-Etikette",
-  "guide.hl1.text": "Am nächsten zum Peak hat Priorität. Keine Drop-ins, kein Snake.",
+  "guide.hl1.text": "Am nächsten zum Peak hat Priorität. Locals haben extra Priorität — es ist ihre Home-Wave.",
   "guide.hl2.label": "Local-Priorität",
   "guide.hl2.text": "Respekt verdient, Wellen geteilt. Sag bonjour.",
   "guide.hl3.label": "Sorgfalt für den Ort",
@@ -1079,6 +1158,7 @@ const de: Record<I18nKey, string> = {
   "reports.searchPlaceholder": "Spot suchen — versuch \"Le Moule\", oder sag \"surf report Petit Havre\"",
   "reports.searchAria": "Spot für seinen Bericht suchen",
   "reports.go": "Bericht",
+  "reports.viewReport": "Bericht ansehen",
   "reports.fullForecast": "Komplette Vorhersage",
   "reports.loading": "Lädt…",
   "reports.unavailable": "Bedingungen nicht verfügbar",
@@ -1167,6 +1247,16 @@ const de: Record<I18nKey, string> = {
   "reports.tomorrow": "Morgen",
   "reports.hourlyChart": "Wellenhöhe stündlich (m) — 48 Std., alle 3 Stunden",
   "reports.extendedUnavailable": "Erweiterte Daten gerade nicht verfügbar — aktuelle Bedingungen gelten weiter.",
+  "reports.peak": "Maximum {h} m · {when}",
+  "reports.hourByHour": "Stunde für Stunde",
+  "reports.dailyChart": "Wellenhöhe täglich (m) — nächste 7 Tage",
+  "reports.peakDay": "Spitzentag {h} m · {when}",
+  "reports.mainTitle": "Hauptspots — erweiterte Vorhersage",
+  "reports.mainSubtitle": "Die vier Hausspots, jetzt und in der kommenden Woche — plus 40 der bekanntesten Breaks der Welt, von Trestles bis Teahupo'o. Suche jeden Spot für seinen vollständigen Bericht.",
+  "reports.mainError": "Vorhersage konnte nicht geladen werden. Prüfe deine Verbindung und versuch es erneut.",
+  "reports.retry": "Erneut versuchen",
+  "reports.openSpotReport": "Vollständigen Bericht für {spot} öffnen",
+  "reports.waveMax": "max",
   "voice.unsupported": "Sprachsuche wird in diesem Browser nicht unterstützt",
   "voice.start": "Sprachsuche starten",
   "voice.stop": "Sprachsuche stoppen",
@@ -1200,6 +1290,13 @@ const it: Record<I18nKey, string> = {
   "map.gestureHint": "Usa due dita per muovere la mappa",
   "offline.pill": "Offline — mappa, guida e directory funzionano ancora",
   "offline.install": "Installa SurfHub",
+  "offline.take": "Porta SurfHub offline",
+  "offline.wholeSite": "Intero sito · ~{size}",
+  "offline.downloading": "Download in corso… {pct}%",
+  "offline.saved": "Salvato · {date}",
+  "offline.update": "Aggiorna la copia offline",
+  "offline.retry": "Download non riuscito — tocca per riprovare",
+  "offline.unsupported": "Download offline non supportato qui",
   "search.listening": "In ascolto…",
   "search.placeholder": "Cerca video, o \"surf report Le Moule\"...",
   "search.aria": "Cerca video di surf, o surf report più uno spot",
@@ -1277,14 +1374,14 @@ const it: Record<I18nKey, string> = {
   "fact.From the spot": "Dallo spot",
   "fact.Hours": "Orari",
   "guide.teaserEyebrow": "La Guida Sociale del Surf",
-  "guide.teaserTitle": "Surfa come ospite. Parti come famiglia.",
-  "guide.teaserText": "Le regole non scritte, scritte con amore — etichetta in line-up, priorità locale, cura del luogo, sicurezza e una breve storia documentata del surf in Guadalupa.",
+  "guide.teaserTitle": "Le regole non scritte del surf.",
+  "guide.teaserText": "Impara le regole, surfa in sicurezza, conosci le persone, fatti degli amici — così possiamo goderci tutti la magia.",
   "guide.read": "Leggi la guida",
   "guide.openAria": "Apri la Guida Sociale del Surf",
   "guide.shortVersion": "La versione breve: ",
   "guide.short": "Priorità a chi è più vicino al picco · Niente drop-in, niente snake · Rema largo · Guarda prima una serie · Di' bonjour · Lascialo più pulito · Conosci i tuoi limiti",
   "guide.hl1.label": "Etichetta in line-up",
-  "guide.hl1.text": "Priorità a chi è più vicino al picco. Niente drop-in, niente snake.",
+  "guide.hl1.text": "Priorità a chi è più vicino al picco. I local hanno una priorità in più: è la loro onda di casa.",
   "guide.hl2.label": "Priorità locale",
   "guide.hl2.text": "Rispetto guadagnato, onde condivise. Di' bonjour.",
   "guide.hl3.label": "Cura del luogo",
@@ -1299,6 +1396,7 @@ const it: Record<I18nKey, string> = {
   "reports.searchPlaceholder": "Cerca uno spot — prova \"Le Moule\", o di' \"surf report Petit Havre\"",
   "reports.searchAria": "Cerca uno spot per il suo report",
   "reports.go": "Report",
+  "reports.viewReport": "Vedi report",
   "reports.fullForecast": "Previsioni complete",
   "reports.loading": "Caricamento…",
   "reports.unavailable": "Condizioni non disponibili",
@@ -1387,6 +1485,16 @@ const it: Record<I18nKey, string> = {
   "reports.tomorrow": "Domani",
   "reports.hourlyChart": "Altezza onde oraria (m) — 48 h, ogni 3 ore",
   "reports.extendedUnavailable": "Dati estesi non disponibili — le condizioni attuali restano valide.",
+  "reports.peak": "Picco {h} m · {when}",
+  "reports.hourByHour": "Ora per ora",
+  "reports.dailyChart": "Altezza onde giornaliera (m) — prossimi 7 giorni",
+  "reports.peakDay": "Giorno di picco {h} m · {when}",
+  "reports.mainTitle": "Spot principali — previsioni estese",
+  "reports.mainSubtitle": "I quattro spot di casa, ora e nella prossima settimana — più 40 dei break più famosi al mondo, da Trestles a Teahupo'o. Cerca qualsiasi spot per il rapporto completo.",
+  "reports.mainError": "Impossibile caricare le previsioni. Controlla la connessione e riprova.",
+  "reports.retry": "Riprova",
+  "reports.openSpotReport": "Apri il rapporto completo di {spot}",
+  "reports.waveMax": "max",
   "voice.unsupported": "La ricerca vocale non è supportata in questo browser",
   "voice.start": "Avvia ricerca vocale",
   "voice.stop": "Ferma ricerca vocale",
@@ -1420,6 +1528,13 @@ const nl: Record<I18nKey, string> = {
   "map.gestureHint": "Gebruik twee vingers om de kaart te bewegen",
   "offline.pill": "Offline — kaart, gids en directory werken nog",
   "offline.install": "SurfHub installeren",
+  "offline.take": "SurfHub offline meenemen",
+  "offline.wholeSite": "Hele site · ~{size}",
+  "offline.downloading": "Downloaden… {pct}%",
+  "offline.saved": "Opgeslagen · {date}",
+  "offline.update": "Offline kopie bijwerken",
+  "offline.retry": "Download mislukt — tik om opnieuw te proberen",
+  "offline.unsupported": "Offline download hier niet ondersteund",
   "search.listening": "Luisteren…",
   "search.placeholder": "Zoek video's, of \"surf report Le Moule\"...",
   "search.aria": "Zoek surfvideo's, of surf report plus een spot",
@@ -1497,14 +1612,14 @@ const nl: Record<I18nKey, string> = {
   "fact.From the spot": "Vanaf de spot",
   "fact.Hours": "Openingstijden",
   "guide.teaserEyebrow": "De Social Surf Guide",
-  "guide.teaserTitle": "Surf als gast. Vertrek als familie.",
-  "guide.teaserText": "De ongeschreven regels, met liefde opgeschreven — line-up-etiquette, lokale prioriteit, zorg voor de plek, veiligheid en een korte gedocumenteerde geschiedenis van surfen in Guadeloupe.",
+  "guide.teaserTitle": "De ongeschreven regels van het surfen.",
+  "guide.teaserText": "Leer de regels, surf veilig, ontmoet de mensen, maak vrienden — zodat we allemaal van de magie kunnen genieten.",
   "guide.read": "Lees de gids",
   "guide.openAria": "Open de Social Surf Guide",
   "guide.shortVersion": "De korte versie: ",
   "guide.short": "Dichtst bij de peak heeft prioriteit · Geen drop-ins, geen snake · Peddel wijd · Kijk eerst naar een set · Zeg bonjour · Laat het schoner achter · Ken je grenzen",
   "guide.hl1.label": "Line-up-etiquette",
-  "guide.hl1.text": "Dichtst bij de peak heeft prioriteit. Geen drop-ins, geen snake.",
+  "guide.hl1.text": "Dichtst bij de peak heeft prioriteit. Locals hebben extra prioriteit — het is hun thuisgolf.",
   "guide.hl2.label": "Lokale prioriteit",
   "guide.hl2.text": "Respect verdiend, golven gedeeld. Zeg bonjour.",
   "guide.hl3.label": "Zorg voor de plek",
@@ -1519,6 +1634,7 @@ const nl: Record<I18nKey, string> = {
   "reports.searchPlaceholder": "Zoek een spot — probeer \"Le Moule\", of zeg \"surf report Petit Havre\"",
   "reports.searchAria": "Zoek een spot voor zijn rapport",
   "reports.go": "Rapport",
+  "reports.viewReport": "Bekijk rapport",
   "reports.fullForecast": "Volledige voorspelling",
   "reports.loading": "Laden…",
   "reports.unavailable": "Condities niet beschikbaar",
@@ -1607,6 +1723,16 @@ const nl: Record<I18nKey, string> = {
   "reports.tomorrow": "Morgen",
   "reports.hourlyChart": "Golfhoogte per uur (m) — 48 u, elke 3 uur",
   "reports.extendedUnavailable": "Uitgebreide gegevens nu niet beschikbaar — huidige omstandigheden gelden nog.",
+  "reports.peak": "Piek {h} m · {when}",
+  "reports.hourByHour": "Uur voor uur",
+  "reports.dailyChart": "Golfhoogte per dag (m) — komende 7 dagen",
+  "reports.peakDay": "Piekdag {h} m · {when}",
+  "reports.mainTitle": "Hoofdspots — uitgebreide voorspelling",
+  "reports.mainSubtitle": "De vier thuisspots, nu en komende week — plus 40 van de bekendste breaks ter wereld, van Trestles tot Teahupo'o. Zoek elke spot voor het volledige rapport.",
+  "reports.mainError": "Voorspelling laden mislukt. Controleer je verbinding en probeer het opnieuw.",
+  "reports.retry": "Opnieuw proberen",
+  "reports.openSpotReport": "Open het volledige rapport voor {spot}",
+  "reports.waveMax": "max",
   "voice.unsupported": "Spraakzoeken wordt niet ondersteund in deze browser",
   "voice.start": "Spraakzoeken starten",
   "voice.stop": "Spraakzoeken stoppen",
@@ -1721,6 +1847,36 @@ export function LanguageMenu({
   const { lang, setLang, t } = useLanguage();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  // Viewport-fixed placement (Luis, 2026-12-30: footer globe menu cut
+  // off on iPad). Absolute drop-up can still be clipped by an
+  // overflow/snap ancestor; fixed + clamped cannot. Opens upward when
+  // dropUp or when there isn't room below, scrolls internally if the
+  // viewport is short.
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number; maxHeight: number } | null>(null);
+  const place = useCallback(() => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const vh = window.innerHeight;
+    const MENU_H = 312; // 7 languages + padding
+    const below = vh - r.bottom - 8;
+    const above = r.top - 8;
+    const up = dropUp || (below < MENU_H && above > below);
+    const right = Math.max(8, Math.min(window.innerWidth - r.right, window.innerWidth - 184));
+    setPos(up
+      ? { bottom: vh - r.top + 8, right, maxHeight: Math.min(MENU_H, above) }
+      : { top: r.bottom + 4, right, maxHeight: Math.min(MENU_H, below) });
+  }, [dropUp]);
+  useEffect(() => {
+    if (!open) return;
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, place]);
 
   useEffect(() => {
     if (!open) return;
@@ -1743,6 +1899,7 @@ export function LanguageMenu({
   return (
     <div ref={ref} className={`relative ${className}`}>
       <button
+        ref={btnRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
@@ -1754,13 +1911,12 @@ export function LanguageMenu({
         <Globe className="h-5 w-5" />
         <span className="text-[11px] font-bold uppercase tracking-wider">{lang}</span>
       </button>
-      {open && (
+      {open && pos && (
         <div
           role="menu"
           aria-label={t('nav.language')}
-          className={`absolute right-0 z-[1400] min-w-44 overflow-hidden rounded-2xl border border-border bg-popover py-1.5 text-popover-foreground shadow-xl ${
-            dropUp ? 'bottom-full mb-2' : 'top-full mt-1'
-          }`}
+          style={{ top: pos.top, bottom: pos.bottom, right: pos.right, maxHeight: pos.maxHeight }}
+          className="fixed z-[1400] min-w-44 overflow-y-auto rounded-2xl border border-border bg-popover py-1.5 text-popover-foreground shadow-xl"
         >
           {LANGUAGES.map((l) => (
             <button
