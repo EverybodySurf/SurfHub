@@ -9,7 +9,7 @@
    - OSM tiles: cache-first runtime cache (visited areas) + core Guadeloupe
      tiles z10–12 precached in the background (~240 tiles, a few MB).
    Bump VERSION to invalidate shell/static caches on deploy. */
-const VERSION = 'surfhub-v2';
+const VERSION = 'surfhub-v3';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const IMAGES = `${VERSION}-images`;

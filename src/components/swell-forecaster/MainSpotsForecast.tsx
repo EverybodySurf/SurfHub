@@ -282,8 +282,8 @@ function SpotCard({
           {/* View-report pill (Luis, 2026-12-31): pink→purple gradient
               OUTLINE, not filled — gradient wrapper trick, soft white
               fill inside, stronger on card hover. */}
-          <span className="inline-flex shrink-0 rounded-full bg-gradient-to-r from-pink-400 to-purple-500 p-[1.5px]">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition group-hover:bg-white/20">
+          <span className="inline-flex shrink-0 rounded-full bg-gradient-to-r from-pink-400 to-purple-500 p-[2px] shadow-[0_2px_10px_rgba(190,40,160,0.35)]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-teal-800/50 px-2.5 py-1 text-xs font-semibold text-white transition group-hover:bg-teal-800/35">
               {t('reports.viewReport')} <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
             </span>
           </span>

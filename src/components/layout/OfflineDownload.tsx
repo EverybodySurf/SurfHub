@@ -2,8 +2,8 @@
 
 /**
  * Take SurfHub offline (Luis, 2026-12-31): explicit whole-site
- * download — slim row in the hamburger menu, gradient pill in the
- * footer, one shared state so both always agree. The service worker
+ * download — slim row in the hamburger menu only (Luis, 2027-01-01:
+ * just in the dropdown, nothing following the scroll). The service worker
  * does the fetching (pages, assets, images, API snapshots, tiles
  * z10–13) and streams progress back over a MessageChannel.
  */
@@ -127,18 +127,18 @@ export function OfflineDownloadMenuRow() {
         type="button"
         onClick={startDownload}
         disabled={s.phase === 'downloading' || s.phase === 'unsupported'}
-        className="relative flex flex-1 items-center gap-3 overflow-hidden rounded-xl px-4 py-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-70"
+        className="relative flex flex-1 items-center gap-3 overflow-hidden rounded-xl px-4 py-3 text-left text-sm font-normal text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-70"
       >
         {s.phase === 'downloading' && (
           <span
-            className="absolute inset-y-0 left-0 bg-gradient-to-r from-pink-400/25 to-purple-500/25 transition-all duration-300"
+            className="absolute inset-y-0 left-0 bg-cyan-400/10 transition-all duration-300"
             style={{ width: `${s.pct}%` }}
             aria-hidden
           />
         )}
         {s.phase === 'saved'
-          ? <Check className="relative h-5 w-5 shrink-0 text-pink-500" />
-          : <Download className="relative h-5 w-5 shrink-0 text-cyan-400" />}
+          ? <Check className="relative h-5 w-5 shrink-0 text-muted-foreground" />
+          : <Download className="relative h-5 w-5 shrink-0 text-muted-foreground/80" />}
         <span className="relative flex-1">{label}</span>
         <span className="relative text-xs text-muted-foreground/70">{fmtSize(s.bytes)}</span>
       </button>
@@ -149,55 +149,6 @@ export function OfflineDownloadMenuRow() {
           aria-label={t('offline.update')}
           title={t('offline.update')}
           className="rounded-xl p-3 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <RefreshCw className="h-4 w-4" />
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** Full gradient pill for the footer. */
-export function OfflineDownloadFooterPill() {
-  const { t, s, date } = useLabels();
-  const main =
-    s.phase === 'downloading' ? t('offline.downloading', { pct: s.pct })
-    : s.phase === 'saved' ? t('offline.saved', { date })
-    : s.phase === 'error' ? t('offline.retry')
-    : s.phase === 'unsupported' ? t('offline.unsupported')
-    : t('offline.take');
-  return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={startDownload}
-        disabled={s.phase === 'downloading' || s.phase === 'unsupported'}
-        className="relative inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-gradient-to-r from-pink-400 to-purple-500 px-5 py-2.5 text-white shadow-md transition hover:from-pink-500 hover:to-purple-600 disabled:opacity-80"
-      >
-        {s.phase === 'downloading' && (
-          <span
-            className="absolute inset-y-0 left-0 bg-white/25 transition-all duration-300"
-            style={{ width: `${s.pct}%` }}
-            aria-hidden
-          />
-        )}
-        {s.phase === 'saved'
-          ? <Check className="relative h-4 w-4 shrink-0" />
-          : <Download className="relative h-4 w-4 shrink-0" />}
-        <span className="relative text-left leading-tight">
-          <span className="block text-sm font-semibold">{main}</span>
-          <span className="block text-[11px] text-white/85">
-            {t('offline.wholeSite', { size: fmtSize(s.bytes) })}
-          </span>
-        </span>
-      </button>
-      {s.phase === 'saved' && (
-        <button
-          type="button"
-          onClick={startDownload}
-          aria-label={t('offline.update')}
-          title={t('offline.update')}
-          className="rounded-full p-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <RefreshCw className="h-4 w-4" />
         </button>
