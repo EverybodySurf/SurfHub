@@ -9,7 +9,7 @@ export type GuideDetails = {
 
 export const guideDetails: Record<string, GuideDetails> = {
   en: {
-    title: 'The details, in plain words',
+    title: 'The details',
     hint: 'Tap an underlined word for a one-line explanation.',
     sections: [
       { title: 'Closest to the peak has priority', paras: [
@@ -46,7 +46,7 @@ export const guideDetails: Record<string, GuideDetails> = {
     },
   },
   fr: {
-    title: 'Les détails, en mots simples',
+    title: 'Les détails',
     hint: 'Touche un mot souligné pour une explication en une ligne.',
     sections: [
       { title: 'Priorité au plus proche du pic', paras: [
@@ -83,7 +83,7 @@ export const guideDetails: Record<string, GuideDetails> = {
     },
   },
   es: {
-    title: 'Los detalles, en palabras claras',
+    title: 'Los detalles',
     hint: 'Toca una palabra subrayada para una explicación en una línea.',
     sections: [
       { title: 'Prioridad junto al pico', paras: [
@@ -120,7 +120,7 @@ export const guideDetails: Record<string, GuideDetails> = {
     },
   },
   pt: {
-    title: 'Os detalhes, em palavras simples',
+    title: 'Os detalhes',
     hint: 'Toca numa palavra sublinhada para uma explicação numa linha.',
     sections: [
       { title: 'Prioridade junto ao pico', paras: [
@@ -157,7 +157,7 @@ export const guideDetails: Record<string, GuideDetails> = {
     },
   },
   de: {
-    title: 'Die Details, in einfachen Worten',
+    title: 'Die Details',
     hint: 'Tippe auf ein unterstrichenes Wort für eine Erklärung in einer Zeile.',
     sections: [
       { title: 'Vorfahrt für den am Peak', paras: [
@@ -194,7 +194,7 @@ export const guideDetails: Record<string, GuideDetails> = {
     },
   },
   it: {
-    title: 'I dettagli, in parole semplici',
+    title: 'I dettagli',
     hint: 'Tocca una parola sottolineata per una spiegazione in una riga.',
     sections: [
       { title: 'Priorità a chi è vicino al picco', paras: [
@@ -231,7 +231,7 @@ export const guideDetails: Record<string, GuideDetails> = {
     },
   },
   nl: {
-    title: 'De details, in eenvoudige woorden',
+    title: 'De details',
     hint: 'Tik op een onderstreept woord voor een uitleg in één regel.',
     sections: [
       { title: 'Voorrang voor wie bij de piek ligt', paras: [
