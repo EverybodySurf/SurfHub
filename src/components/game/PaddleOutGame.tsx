@@ -2,41 +2,43 @@
 
 /**
  * Paddle Out — Level 1: Point Break (Luis, 2027-01-01).
- * The guide come to life: read the break, paddle wide around the peak,
- * find the channel, reach the lineup. Side-view 2D canvas, drawn shapes
- * only, no assets. Beach left, ocean right; the peak breaks up top,
- * the channel runs calm below it.
+ * Vertical: beach at the BOTTOM, lineup at the TOP, paddle UP/out.
+ * Peak breaks on the left, channel runs calm on the right, sets roll
+ * shoreward (down toward the beach). The board turns toward movement;
+ * every move is paddling; the kick is a stamina-costing boost.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Play, RotateCcw, Trophy, Waves } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, RotateCcw, Trophy, Waves } from 'lucide-react';
 import { useLanguage, type Lang } from '@/lib/i18n';
 
-const W = 960;
-const H = 540;
-const BEACH = 110; // sand width
-const LINEUP_X = 860; // reach here to win
-const PEAK_Y = 0.42; // above this fraction: breaking zone
-const CHANNEL_Y = 0.62; // below this fraction: calm channel
+const W = 720;
+const H = 960;
+const BEACH_H = 110; // sand at bottom
+const LINEUP_Y = 118; // reach above here to win
+const PEAK_X = 0.42; // left of this fraction: breaking zone
+const CHANNEL_X = 0.62; // right of this fraction: calm channel
+const KICK_COST = 12;
+const KICK_COOLDOWN = 2.5;
 
 type Phase = 'ready' | 'playing' | 'won';
-
-interface Wave { x: number; speed: number; hit: boolean; scored: boolean }
+interface Wave { y: number; speed: number; hit: boolean }
 interface GameState {
-  x: number; y: number; vx: number; vy: number;
+  x: number; y: number; vx: number; vy: number; heading: number;
   stamina: number; score: number; time: number;
   waves: Wave[]; nextWave: number; setCount: number;
   duckUntil: number; duckCooldown: number; invulnUntil: number;
+  kickUntil: number; kickCooldown: number; kickUsed: boolean;
   channelFound: boolean; washbacks: number; cleanDucks: number;
-  tip: string; tipUntil: number; paddlePhase: number;
+  tip: string; tipUntil: number; paddlePhase: number; moving: boolean;
 }
 
 const STR: Record<Lang, Record<string, string>> = {
   en: {
     title: 'Paddle Out', level: 'Level 1 · Point break',
-    intro: 'Read the break first: the peak breaks up top, the channel runs calm below. Paddle wide, find the channel, reach the lineup.',
+    intro: 'Read the break first: the peak breaks on the left, the channel runs calm on the right. Paddle up and wide, find the channel, reach the lineup at the top.',
     start: 'Paddle out', again: 'Play again', score: 'Score', stamina: 'Stamina', time: 'Time',
     paddle: 'Paddle', duck: 'Duck dive', up: 'Angle up', down: 'Angle down',
-    controls: 'Hold Paddle (or →) to move · ↑ ↓ to angle · Space / Duck dive as whitewater hits',
+    controls: 'Arrows/WASD steer + paddle · Space duck dive · Shift/K kick boost · Gamepad: stick steer, A paddle, B duck, Y/RT kick',
     peak: 'PEAK', channel: 'CHANNEL', lineup: 'LINEUP', beach: 'BEACH',
     tipChannel: 'You found the channel — deeper water, waves don\'t break here. The calm way out. +150',
     tipInside: 'Caught inside! The peak will eat you — paddle wide, around it, through the channel.',
@@ -44,13 +46,14 @@ const STR: Record<Lang, Record<string, string>> = {
     tipRest: 'Stamina low — rest in the channel, let the current help you.',
     win: 'You made the lineup!', winSub: 'Closest to the peak has priority — and now you know the way out.',
     washbacks: 'Wash-backs', ducks: 'Clean duck dives',
+    kick: 'Kick', tipKick: 'The kick — surfing\'s hidden gem. A little leg kick, core engaged, posture straight: free boost. It costs energy, so save it for when it counts.', pad: 'Controller connected', left: 'Steer left', right: 'Steer right',
   },
   fr: {
     title: 'Paddle Out', level: 'Niveau 1 · Point break',
-    intro: 'Lis le spot d\'abord : le pic casse en haut, le chenal coule calme en bas. Rame large, trouve le chenal, rejoins le lineup.',
+    intro: 'Lis le spot d\'abord : le pic casse à gauche, le chenal coule calme à droite. Rame vers le haut, large, trouve le chenal, rejoins le lineup.',
     start: 'Ramer', again: 'Rejouer', score: 'Score', stamina: 'Énergie', time: 'Temps',
     paddle: 'Ramer', duck: 'Canard', up: 'Monter', down: 'Descendre',
-    controls: 'Maintiens Ramer (ou →) · ↑ ↓ pour l\'angle · Espace / Canard quand la mousse arrive',
+    controls: 'Flèches/WASD diriger + ramer · Espace canard · Maj/K coup de pied · Manette : stick, A ramer, B canard, Y/RT pied',
     peak: 'PIC', channel: 'CHENAL', lineup: 'LINEUP', beach: 'PLAGE',
     tipChannel: 'Tu as trouvé le chenal — eau profonde, les vagues n\'y cassent pas. La sortie calme. +150',
     tipInside: 'Pris à l\'intérieur ! Le pic va te manger — rame large, contourne-le par le chenal.',
@@ -58,13 +61,14 @@ const STR: Record<Lang, Record<string, string>> = {
     tipRest: 'Énergie basse — repose-toi dans le chenal, laisse le courant t\'aider.',
     win: 'Tu es au lineup !', winSub: 'Le plus près du pic a priorité — et tu connais la sortie.',
     washbacks: 'Retours mousse', ducks: 'Canards propres',
+    kick: 'Pied', tipKick: 'Le coup de pied — le secret caché. Petit coup de jambes, gainage, posture droite : boost gratuit. Il coûte de l\'énergie, garde-le pour le bon moment.', pad: 'Manette connectée', left: 'Tourner à gauche', right: 'Tourner à droite',
   },
   es: {
     title: 'Paddle Out', level: 'Nivel 1 · Point break',
-    intro: 'Lee la rompiente: el pico rompe arriba, el canal corre tranquilo abajo. Rema amplio, encuentra el canal, llega al lineup.',
+    intro: 'Lee la rompiente: el pico rompe a la izquierda, el canal corre tranquilo a la derecha. Rema hacia arriba, amplio, encuentra el canal, llega al lineup.',
     start: 'Remar', again: 'Jugar otra vez', score: 'Puntos', stamina: 'Energía', time: 'Tiempo',
     paddle: 'Remar', duck: 'Pato', up: 'Subir', down: 'Bajar',
-    controls: 'Mantén Remar (o →) · ↑ ↓ para el ángulo · Espacio / Pato cuando llega la espuma',
+    controls: 'Flechas/WASD dirigir + remar · Espacio pato · Shift/K patada · Mando: stick, A remar, B pato, Y/RT patada',
     peak: 'PICO', channel: 'CANAL', lineup: 'LINEUP', beach: 'PLAYA',
     tipChannel: 'Encontraste el canal — agua profunda, ahí no rompen las olas. La salida tranquila. +150',
     tipInside: '¡Atrapado adentro! El pico te va a comer — rema amplio, rodéalo por el canal.',
@@ -72,13 +76,14 @@ const STR: Record<Lang, Record<string, string>> = {
     tipRest: 'Energía baja — descansa en el canal, deja que la corriente ayude.',
     win: '¡Llegaste al lineup!', winSub: 'El más cerca del pico tiene prioridad — y ya conoces la salida.',
     washbacks: 'Lavadas', ducks: 'Patos limpios',
+    kick: 'Patada', tipKick: 'La patada — la joya escondida. Pequeña patada, core activo, postura recta: impulso extra. Cuesta energía, guárdala para cuando cuenta.', pad: 'Mando conectado', left: 'Girar a la izquierda', right: 'Girar a la derecha',
   },
   pt: {
     title: 'Paddle Out', level: 'Nível 1 · Point break',
-    intro: 'Lê a rebentação: o pico parte em cima, o canal corre calmo em baixo. Rema largo, encontra o canal, chega ao lineup.',
+    intro: 'Lê a rebentação: o pico parte à esquerda, o canal corre calmo à direita. Rema para cima, largo, encontra o canal, chega ao lineup.',
     start: 'Remar', again: 'Jogar outra vez', score: 'Pontos', stamina: 'Energia', time: 'Tempo',
     paddle: 'Remar', duck: 'Mergulho', up: 'Subir', down: 'Descer',
-    controls: 'Mantém Remar (ou →) · ↑ ↓ para o ângulo · Espaço / Mergulho quando a espuma chega',
+    controls: 'Setas/WASD dirigir + remar · Espaço mergulho · Shift/K pontapé · Comando: stick, A remar, B mergulho, Y/RT pontapé',
     peak: 'PICO', channel: 'CANAL', lineup: 'LINEUP', beach: 'PRAIA',
     tipChannel: 'Encontraste o canal — água profunda, as ondas não partem aqui. A saída calma. +150',
     tipInside: 'Apanhado lá dentro! O pico vai comer-te — rema largo, contorna pelo canal.',
@@ -86,13 +91,14 @@ const STR: Record<Lang, Record<string, string>> = {
     tipRest: 'Energia baixa — descansa no canal, deixa a corrente ajudar.',
     win: 'Chegaste ao lineup!', winSub: 'O mais perto do pico tem prioridade — e já conheces a saída.',
     washbacks: 'Lavagens', ducks: 'Mergulhos limpos',
+    kick: 'Pontapé', tipKick: 'O pontapé — a joia escondida. Pequeno pontapé, core ativo, postura direita: impulso extra. Custa energia, guarda para quando conta.', pad: 'Comando ligado', left: 'Virar à esquerda', right: 'Virar à direita',
   },
   de: {
     title: 'Paddle Out', level: 'Level 1 · Point Break',
-    intro: 'Lies den Break: Der Peak bricht oben, der Kanal läuft ruhig unten. Paddle weit, finde den Kanal, erreiche das Lineup.',
+    intro: 'Lies den Break: Der Peak bricht links, der Kanal läuft ruhig rechts. Paddle nach oben, weit, finde den Kanal, erreiche das Lineup.',
     start: 'Rauspaddeln', again: 'Nochmal', score: 'Punkte', stamina: 'Kraft', time: 'Zeit',
     paddle: 'Paddeln', duck: 'Duck Dive', up: 'Hoch', down: 'Runter',
-    controls: 'Paddeln halten (oder →) · ↑ ↓ für den Winkel · Leertaste / Duck Dive bei Weißwasser',
+    controls: 'Pfeile/WASD steuern + paddeln · Leertaste Duck Dive · Shift/K Kick · Gamepad: Stick, A paddeln, B Duck, Y/RT Kick',
     peak: 'PEAK', channel: 'KANAL', lineup: 'LINEUP', beach: 'STRAND',
     tipChannel: 'Du hast den Kanal gefunden — tiefes Wasser, hier brechen keine Wellen. Der ruhige Weg raus. +150',
     tipInside: 'Innen gefangen! Der Peak frisst dich — paddle weit herum, durch den Kanal.',
@@ -100,13 +106,14 @@ const STR: Record<Lang, Record<string, string>> = {
     tipRest: 'Kraft niedrig — ruh dich im Kanal aus, lass die Strömung helfen.',
     win: 'Du bist im Lineup!', winSub: 'Am nächsten zum Peak hat Vorfahrt — und du kennst den Weg raus.',
     washbacks: 'Zurückgespült', ducks: 'Saubere Duck Dives',
+    kick: 'Kick', tipKick: 'Der Kick — das versteckte Juwel. Kleiner Beinkick, Core an, Haltung gerade: Extra-Schub. Kostet Kraft, spar ihn für den Moment.', pad: 'Gamepad verbunden', left: 'Links steuern', right: 'Rechts steuern',
   },
   it: {
     title: 'Paddle Out', level: 'Livello 1 · Point break',
-    intro: 'Leggi lo spot: il picco rompe in alto, il canale scorre calmo in basso. Rema largo, trova il canale, raggiungi la lineup.',
+    intro: 'Leggi lo spot: il picco rompe a sinistra, il canale scorre calmo a destra. Rema in alto, largo, trova il canale, raggiungi la lineup.',
     start: 'Rema fuori', again: 'Gioca ancora', score: 'Punti', stamina: 'Energia', time: 'Tempo',
     paddle: 'Rema', duck: 'Anatra', up: 'Su', down: 'Giù',
-    controls: 'Tieni Rema (o →) · ↑ ↓ per l\'angolo · Spazio / Anatra quando arriva la schiuma',
+    controls: 'Frecce/WASD sterza + rema · Spazio anatra · Shift/K calcio · Controller: stick, A rema, B anatra, Y/RT calcio',
     peak: 'PICCO', channel: 'CANALE', lineup: 'LINEUP', beach: 'SPIAGGIA',
     tipChannel: 'Hai trovato il canale — acqua profonda, qui le onde non rompono. L\'uscita calma. +150',
     tipInside: 'Preso dentro! Il picco ti mangia — rema largo, giralo dal canale.',
@@ -114,13 +121,14 @@ const STR: Record<Lang, Record<string, string>> = {
     tipRest: 'Energia bassa — riposa nel canale, lascia che la corrente aiuti.',
     win: 'Sei in lineup!', winSub: 'Chi è più vicino al picco ha priorità — e ora conosci l\'uscita.',
     washbacks: 'Risciacqui', ducks: 'Anatre pulite',
+    kick: 'Calcio', tipKick: 'Il calcio — la gemma nascosta. Piccolo calcio, core attivo, postura dritta: spinta extra. Costa energia, conservalo per quando conta.', pad: 'Controller connesso', left: 'Sterza a sinistra', right: 'Sterza a destra',
   },
   nl: {
     title: 'Paddle Out', level: 'Level 1 · Point break',
-    intro: 'Lees de break: de peak breekt boven, het kanaal loopt rustig onder. Peddel wijd, vind het kanaal, bereik de lineup.',
+    intro: 'Lees de break: de peak breekt links, het kanaal loopt rustig rechts. Peddel omhoog, wijd, vind het kanaal, bereik de lineup.',
     start: 'Peddel uit', again: 'Opnieuw', score: 'Score', stamina: 'Energie', time: 'Tijd',
     paddle: 'Peddelen', duck: 'Duck dive', up: 'Omhoog', down: 'Omlaag',
-    controls: 'Houd Peddelen vast (of →) · ↑ ↓ voor de hoek · Spatie / Duck dive bij witwater',
+    controls: 'Pijlen/WASD sturen + peddelen · Spatie duck dive · Shift/K kick · Gamepad: stick, A peddelen, B duck, Y/RT kick',
     peak: 'PEAK', channel: 'KANAAL', lineup: 'LINEUP', beach: 'STRAND',
     tipChannel: 'Je vond het kanaal — diep water, golven breken hier niet. De rustige weg naar buiten. +150',
     tipInside: 'Binnen gevangen! De peak eet je op — peddel wijd eromheen, door het kanaal.',
@@ -128,38 +136,48 @@ const STR: Record<Lang, Record<string, string>> = {
     tipRest: 'Energie laag — rust in het kanaal, laat de stroming helpen.',
     win: 'Je bent in de lineup!', winSub: 'Dichtst bij de peak heeft voorrang — en jij kent de weg naar buiten.',
     washbacks: 'Teruggespoeld', ducks: 'Schone duck dives',
+    kick: 'Kick', tipKick: 'De kick — het verborgen juweel. Kleine beenschop, core aan, houding recht: extra boost. Kost energie, bewaar hem voor het moment.', pad: 'Gamepad verbonden', left: 'Stuur links', right: 'Stuur rechts',
   },
 };
 
 function freshState(): GameState {
   return {
-    x: BEACH + 30, y: H * 0.52, vx: 0, vy: 0,
+    x: W * 0.52, y: H - BEACH_H - 40, vx: 0, vy: 0, heading: -Math.PI / 2,
     stamina: 100, score: 0, time: 0,
     waves: [], nextWave: 1.2, setCount: 0,
     duckUntil: 0, duckCooldown: 0, invulnUntil: 0,
+    kickUntil: 0, kickCooldown: 0, kickUsed: false,
     channelFound: false, washbacks: 0, cleanDucks: 0,
-    tip: '', tipUntil: 0, paddlePhase: 0,
+    tip: '', tipUntil: 0, paddlePhase: 0, moving: false,
   };
 }
+
+const angDiff = (a: number, b: number) => {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+};
 
 export function PaddleOutGame() {
   const { lang } = useLanguage();
   const s = STR[lang] ?? STR.en;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(freshState());
-  const keysRef = useRef({ paddle: false, up: false, down: false });
+  // desired direction vector (keyboard/touch/gamepad merged each frame)
+  const inputRef = useRef({ dx: 0, dy: 0, paddle: false, steer: 0 });
+  const keysRef = useRef(new Set<string>());
+  const touchRef = useRef({ paddle: false, steer: 0 });
+  const padPrevRef = useRef<boolean[]>([]);
   const phaseRef = useRef<Phase>('ready');
   const [phase, setPhase] = useState<Phase>('ready');
-  const [hud, setHud] = useState({ score: 0, stamina: 100, time: 0, tip: '' });
+  const [padName, setPadName] = useState('');
+  const [hud, setHud] = useState({ score: 0, stamina: 100, time: 0, tip: '', kickReady: true });
   const [final, setFinal] = useState({ score: 0, time: 0, washbacks: 0, ducks: 0 });
   const reduced = useRef(false);
 
   const setPhaseBoth = (p: Phase) => { phaseRef.current = p; setPhase(p); };
-
-  const start = useCallback(() => {
-    stateRef.current = freshState();
-    setPhaseBoth('playing');
-  }, []);
+  const start = useCallback(() => { stateRef.current = freshState(); setPhaseBoth('playing'); }, []);
 
   const duck = useCallback(() => {
     const g = stateRef.current;
@@ -170,57 +188,124 @@ export function PaddleOutGame() {
     g.stamina = Math.max(0, g.stamina - 6);
   }, []);
 
+  const kick = useCallback(() => {
+    const g = stateRef.current;
+    if (phaseRef.current !== 'playing') return;
+    if (g.time < g.kickCooldown || g.stamina < KICK_COST) return;
+    g.kickUntil = g.time + 0.45;
+    g.kickCooldown = g.time + KICK_COOLDOWN;
+    g.stamina = Math.max(0, g.stamina - KICK_COST);
+    // propulsion along heading — the hidden-gem boost
+    g.vx += Math.cos(g.heading) * 240;
+    g.vy += Math.sin(g.heading) * 240;
+    if (!g.kickUsed) {
+      g.kickUsed = true;
+      g.tip = s.tipKick; g.tipUntil = g.time + 4.5;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+
   useEffect(() => {
     reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const down = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === 'd') keysRef.current.paddle = true;
-      if (e.key === 'ArrowUp' || e.key === 'w') { keysRef.current.up = true; e.preventDefault(); }
-      if (e.key === 'ArrowDown' || e.key === 's') { keysRef.current.down = true; e.preventDefault(); }
-      if (e.key === ' ') { duck(); e.preventDefault(); }
-      if (e.key === 'Enter' && phaseRef.current !== 'playing') start();
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (k === ' ') { duck(); return; }
+      if (k === 'shift' || k === 'k') { kick(); return; }
+      if (k === 'enter' && phaseRef.current !== 'playing') { start(); return; }
+      keysRef.current.add(k);
     };
-    const up = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === 'd') keysRef.current.paddle = false;
-      if (e.key === 'ArrowUp' || e.key === 'w') keysRef.current.up = false;
-      if (e.key === 'ArrowDown' || e.key === 's') keysRef.current.down = false;
-    };
+    const up = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    const padOn = (e: GamepadEvent) => setPadName(e.gamepad.id.slice(0, 42));
+    const padOff = () => setPadName('');
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [duck, start]);
+    window.addEventListener('gamepadconnected', padOn);
+    window.addEventListener('gamepaddisconnected', padOff);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('gamepadconnected', padOn);
+      window.removeEventListener('gamepaddisconnected', padOff);
+    };
+  }, [duck, kick, start]);
 
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
     let hudTick = 0;
 
+    const readInput = () => {
+      const keys = keysRef.current;
+      let dx = 0; let dy = 0;
+      if (keys.has('arrowleft') || keys.has('a')) dx -= 1;
+      if (keys.has('arrowright') || keys.has('d')) dx += 1;
+      if (keys.has('arrowup') || keys.has('w')) dy -= 1;
+      if (keys.has('arrowdown') || keys.has('s')) dy += 1;
+      let paddle = touchRef.current.paddle;
+      const steer = touchRef.current.steer;
+
+      // Gamepad: left stick / dpad steer+paddle, A/X paddle, B duck, Y/RT kick
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pad = Array.from(pads).find(Boolean);
+      if (pad) {
+        const ax = pad.axes[0] ?? 0; const ay = pad.axes[1] ?? 0;
+        if (Math.hypot(ax, ay) > 0.28) { dx = ax; dy = ay; }
+        const btn = (i: number) => !!pad.buttons[i]?.pressed;
+        if (btn(14)) dx = -1; if (btn(15)) dx = 1;
+        if (btn(12)) dy = -1; if (btn(13)) dy = 1;
+        if (btn(0) || btn(2)) paddle = true;
+        const prev = padPrevRef.current;
+        if (btn(1) && !prev[1]) duck();
+        if ((btn(3) || btn(7)) && !(prev[3] || prev[7])) kick();
+        if ((btn(0) || btn(9)) && phaseRef.current !== 'playing' && !prev[0]) start();
+        padPrevRef.current = pad.buttons.map((b) => b.pressed);
+      }
+      const len = Math.hypot(dx, dy);
+      inputRef.current = {
+        dx: len > 0 ? dx / Math.max(1, len) : 0,
+        dy: len > 0 ? dy / Math.max(1, len) : 0,
+        paddle, steer,
+      };
+    };
+
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
       const dt = Math.min(0.033, (now - last) / 1000);
       last = now;
       const g = stateRef.current;
-      const playing = phaseRef.current === 'playing';
+      readInput();
 
-      if (playing) {
+      if (phaseRef.current === 'playing') {
         g.time += dt;
-        const inChannel = g.y > H * CHANNEL_Y;
-        const inPeak = g.y < H * PEAK_Y;
+        const inChannel = g.x > W * CHANNEL_X;
+        const inPeak = g.x < W * PEAK_X;
         const ducking = g.time < g.duckUntil;
+        const inp = inputRef.current;
+        const wantsMove = (inp.dx !== 0 || inp.dy !== 0 || inp.paddle) && !ducking;
 
-        // Paddle + angle
-        const k = keysRef.current;
-        if (k.paddle && !ducking) {
-          const power = g.stamina > 0 ? 150 : 55;
-          g.vx += power * dt * 2.2;
-          g.stamina = Math.max(0, g.stamina - dt * 7);
-          g.paddlePhase += dt * 10;
+        // Board TURNS toward desired direction (smooth heading)
+        if (inp.dx !== 0 || inp.dy !== 0) {
+          const desired = Math.atan2(inp.dy, inp.dx);
+          const turn = 3.6 * dt;
+          g.heading += Math.max(-turn, Math.min(turn, angDiff(desired, g.heading)));
         }
-        if (k.up) g.vy -= 340 * dt;
-        if (k.down) g.vy += 340 * dt;
+        if (inp.steer !== 0) g.heading += inp.steer * 2.4 * dt;
 
-        // Channel current: gentle push out + drift toward lineup lane
-        if (inChannel && g.x > BEACH + 60) {
-          g.vx += 26 * dt;
+        // Paddle along heading — every movement is paddling
+        g.moving = wantsMove;
+        if (wantsMove) {
+          const power = g.stamina > 0 ? 330 : 120;
+          g.vx += Math.cos(g.heading) * power * dt;
+          g.vy += Math.sin(g.heading) * power * dt;
+          g.stamina = Math.max(0, g.stamina - dt * 7);
+        }
+        const speed = Math.hypot(g.vx, g.vy);
+        if (speed > 18) g.paddlePhase += dt * (6 + speed * 0.045);
+
+        // Channel current pushes UP/out + stamina regen
+        if (inChannel && g.y < H - BEACH_H - 60) {
+          g.vy -= 30 * dt;
           g.stamina = Math.min(100, g.stamina + dt * 5);
           if (!g.channelFound) {
             g.channelFound = true;
@@ -228,48 +313,46 @@ export function PaddleOutGame() {
             g.tip = s.tipChannel; g.tipUntil = g.time + 4;
           }
         }
-        if (!k.paddle && !inPeak) g.stamina = Math.min(100, g.stamina + dt * 3);
+        if (!wantsMove && !inPeak) g.stamina = Math.min(100, g.stamina + dt * 3);
         if (g.stamina <= 12 && g.time > g.tipUntil) { g.tip = s.tipRest; g.tipUntil = g.time + 3; }
 
-        // Drag + integrate
-        g.vx *= Math.pow(0.35, dt);
-        g.vy *= Math.pow(0.12, dt);
+        g.vx *= Math.pow(0.32, dt);
+        g.vy *= Math.pow(0.32, dt);
         g.x += g.vx * dt;
         g.y += g.vy * dt;
-        g.x = Math.max(BEACH + 16, Math.min(W - 30, g.x));
-        g.y = Math.max(46, Math.min(H - 40, g.y));
+        g.x = Math.max(36, Math.min(W - 36, g.x));
+        g.y = Math.max(40, Math.min(H - BEACH_H + 26, g.y));
 
-        // Sets: wave bands roll shoreward, strong at peak, weak in channel
+        // Sets roll shoreward: spawn at top, travel DOWN to beach
         g.nextWave -= dt;
         if (g.nextWave <= 0) {
           g.setCount += 1;
-          const inSet = g.setCount % 4 !== 0; // lull every 4th
-          g.waves.push({ x: W + 40, speed: 105 + Math.random() * 35, hit: false, scored: false });
+          const inSet = g.setCount % 4 !== 0;
+          g.waves.push({ y: -30, speed: 105 + Math.random() * 35, hit: false });
           g.nextWave = inSet ? 2.1 + Math.random() * 0.9 : 4.2;
         }
         for (const w of g.waves) {
-          w.x -= w.speed * dt;
-          const near = Math.abs(w.x - g.x) < 26;
+          w.y += w.speed * dt;
+          const near = Math.abs(w.y - g.y) < 26;
           if (near && !w.hit && g.time > g.invulnUntil) {
             const strength = inPeak ? 1 : inChannel ? 0.18 : 0.55;
             if (ducking && strength > 0.3) {
-              w.hit = true; w.scored = true;
+              w.hit = true;
               g.cleanDucks += 1; g.score += 50;
               g.tip = s.tipDuck; g.tipUntil = g.time + 2.6;
             } else if (!ducking && strength > 0.3) {
               w.hit = true;
               g.washbacks += 1;
-              g.vx = -190 * strength;
+              g.vy = 200 * strength; // washed back toward beach
               g.stamina = Math.max(0, g.stamina - 14 * strength);
               g.invulnUntil = g.time + 1.2;
               g.tip = s.tipInside; g.tipUntil = g.time + 3.4;
             }
           }
         }
-        g.waves = g.waves.filter((w) => w.x > BEACH - 60);
+        g.waves = g.waves.filter((w) => w.y < H - BEACH_H + 70);
 
-        // Win: reach the lineup lane
-        if (g.x >= LINEUP_X) {
+        if (g.y <= LINEUP_Y) {
           const timeBonus = Math.max(0, Math.round(600 - g.time * 8));
           g.score += 500 + timeBonus + Math.round(g.stamina * 2);
           setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks });
@@ -282,10 +365,10 @@ export function PaddleOutGame() {
           setHud({
             score: g.score, stamina: Math.round(g.stamina), time: Math.floor(g.time),
             tip: g.time < g.tipUntil ? g.tip : '',
+            kickReady: g.time >= g.kickCooldown && g.stamina >= KICK_COST,
           });
         }
       }
-
       draw(canvasRef.current, g, s, phaseRef.current, reduced.current, now / 1000);
     };
     raf = requestAnimationFrame(step);
@@ -293,24 +376,32 @@ export function PaddleOutGame() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
 
-  const hold = (key: 'paddle' | 'up' | 'down') => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); keysRef.current[key] = true; },
-    onPointerUp: () => { keysRef.current[key] = false; },
-    onPointerLeave: () => { keysRef.current[key] = false; },
-    onPointerCancel: () => { keysRef.current[key] = false; },
+  const holdPaddle = {
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); touchRef.current.paddle = true; },
+    onPointerUp: () => { touchRef.current.paddle = false; },
+    onPointerLeave: () => { touchRef.current.paddle = false; },
+    onPointerCancel: () => { touchRef.current.paddle = false; },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+  const holdSteer = (dir: number) => ({
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); touchRef.current.steer = dir; touchRef.current.paddle = true; },
+    onPointerUp: () => { touchRef.current.steer = 0; touchRef.current.paddle = false; },
+    onPointerLeave: () => { touchRef.current.steer = 0; touchRef.current.paddle = false; },
+    onPointerCancel: () => { touchRef.current.steer = 0; touchRef.current.paddle = false; },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
+  const btn = 'flex items-center justify-center rounded-2xl shadow backdrop-blur transition active:scale-95 touch-none select-none';
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-16 pt-24">
+    <main className="mx-auto max-w-2xl px-4 pb-16 pt-24">
       <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-primary">
         <Waves className="h-4 w-4" /> {s.level}
       </p>
       <h1 className="mt-1 text-4xl font-extrabold leading-tight sm:text-5xl">{s.title}</h1>
       <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{s.intro}</p>
 
-      <div className="relative mt-6 overflow-hidden rounded-3xl shadow-lg ring-1 ring-black/5">
-        <canvas ref={canvasRef} width={W} height={H} className="block aspect-[16/9] w-full touch-none select-none" aria-label={s.title} />
+      <div className="relative mx-auto mt-6 max-w-xl overflow-hidden rounded-3xl shadow-lg ring-1 ring-black/5">
+        <canvas ref={canvasRef} width={W} height={H} className="block aspect-[3/4] w-full touch-none select-none" aria-label={s.title} />
         {phase !== 'playing' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-teal-950/45 p-6 text-center text-white backdrop-blur-[2px]">
             {phase === 'won' ? (
@@ -337,7 +428,7 @@ export function PaddleOutGame() {
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
+      <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
         <span>{s.score} <span className="tabular-nums text-primary">{hud.score}</span></span>
         <span className="flex items-center gap-2">{s.stamina}
           <span className="h-2.5 w-28 overflow-hidden rounded-full bg-muted">
@@ -345,28 +436,32 @@ export function PaddleOutGame() {
           </span>
         </span>
         <span>{s.time} <span className="tabular-nums">{hud.time}s</span></span>
+        {padName && <span className="flex items-center gap-1 text-teal-700 dark:text-teal-300"><Gamepad2 className="h-4 w-4" /> {s.pad}</span>}
       </div>
-      <p className="mt-2 min-h-6 text-sm font-medium text-teal-700 dark:text-teal-300" role="status">{hud.tip}</p>
+      <p className="mx-auto mt-2 min-h-6 max-w-xl text-sm font-medium text-teal-700 dark:text-teal-300" role="status">{hud.tip}</p>
 
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <div className="flex flex-col gap-2">
-          <button type="button" aria-label={s.up} {...hold('up')} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-300/70 via-teal-300/70 to-cyan-400/70 text-teal-950 shadow backdrop-blur transition active:scale-95">
-            <ChevronUp className="h-7 w-7" />
+      <div className="mx-auto mt-3 flex max-w-xl items-end justify-between gap-3">
+        <div className="flex gap-2">
+          <button type="button" aria-label={s.left} {...holdSteer(-1)} className={`${btn} h-16 w-16 bg-gradient-to-br from-emerald-300/70 via-teal-300/70 to-cyan-400/70 text-teal-950`}>
+            <ChevronLeft className="h-8 w-8" />
           </button>
-          <button type="button" aria-label={s.down} {...hold('down')} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-300/70 via-teal-300/70 to-cyan-400/70 text-teal-950 shadow backdrop-blur transition active:scale-95">
-            <ChevronDown className="h-7 w-7" />
+          <button type="button" aria-label={s.right} {...holdSteer(1)} className={`${btn} h-16 w-16 bg-gradient-to-br from-emerald-300/70 via-teal-300/70 to-cyan-400/70 text-teal-950`}>
+            <ChevronRight className="h-8 w-8" />
           </button>
         </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={duck} className="h-16 rounded-2xl border-2 border-pink-400/70 px-5 font-bold text-pink-600 shadow-sm transition active:scale-95 dark:text-pink-300">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={kick} disabled={!hud.kickReady && phase === 'playing'} className={`${btn} h-16 gap-1 border-2 border-purple-400/70 px-4 font-bold text-purple-600 disabled:opacity-40 dark:text-purple-300`}>
+            <Footprints className="h-5 w-5" /> {s.kick}
+          </button>
+          <button type="button" onClick={duck} className={`${btn} h-16 border-2 border-pink-400/70 px-4 font-bold text-pink-600 dark:text-pink-300`}>
             {s.duck}
           </button>
-          <button type="button" {...hold('paddle')} className="h-16 rounded-2xl bg-gradient-to-br from-emerald-300 via-teal-300 to-cyan-400 px-7 text-lg font-extrabold text-teal-950 shadow transition active:scale-95">
+          <button type="button" {...holdPaddle} className={`${btn} h-16 bg-gradient-to-br from-emerald-300 via-teal-300 to-cyan-400 px-6 text-lg font-extrabold text-teal-950`}>
             {s.paddle}
           </button>
         </div>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">{s.controls}</p>
+      <p className="mx-auto mt-3 max-w-xl text-xs text-muted-foreground">{s.controls}</p>
     </main>
   );
 }
@@ -378,135 +473,145 @@ function draw(
   const ctx = canvas?.getContext('2d');
   if (!canvas || !ctx) return;
 
-  // Ocean gradient: deep at lineup, turquoise inside
-  const ocean = ctx.createLinearGradient(BEACH, 0, W, 0);
-  ocean.addColorStop(0, '#67e8f9');
-  ocean.addColorStop(0.45, '#22d3ee');
-  ocean.addColorStop(1, '#0e7490');
+  // Ocean: deep at lineup (top), turquoise inside (bottom)
+  const ocean = ctx.createLinearGradient(0, 0, 0, H - BEACH_H);
+  ocean.addColorStop(0, '#0e7490');
+  ocean.addColorStop(0.55, '#22d3ee');
+  ocean.addColorStop(1, '#67e8f9');
   ctx.fillStyle = ocean;
   ctx.fillRect(0, 0, W, H);
 
-  // Channel lane (calm, mint) + peak zone tint
-  ctx.fillStyle = 'rgba(167,243,208,0.35)';
-  ctx.fillRect(BEACH, H * CHANNEL_Y, W - BEACH, H * (1 - CHANNEL_Y));
+  // Peak zone (left) + channel lane (right, calm mint)
   ctx.fillStyle = 'rgba(236,72,153,0.10)';
-  ctx.fillRect(BEACH, 0, W - BEACH, H * PEAK_Y);
+  ctx.fillRect(0, 0, W * PEAK_X, H - BEACH_H);
+  ctx.fillStyle = 'rgba(167,243,208,0.35)';
+  ctx.fillRect(W * CHANNEL_X, 0, W * (1 - CHANNEL_X), H - BEACH_H);
 
-  // Current arrows in channel
-  ctx.fillStyle = 'rgba(6,95,70,0.45)';
-  ctx.font = 'bold 20px system-ui';
-  const drift = reduced ? 0 : (t * 30) % 90;
-  for (let x = BEACH + 60 + drift; x < W - 40; x += 90) {
-    ctx.fillText('››', x, H * 0.82);
+  // Current arrows in channel pointing UP/out
+  ctx.fillStyle = 'rgba(6,95,70,0.5)';
+  ctx.font = 'bold 22px system-ui';
+  const drift = reduced ? 0 : (t * 34) % 110;
+  for (let y = H - BEACH_H - 40 - drift; y > 60; y -= 110) {
+    ctx.fillText('⌃⌃', W * 0.79, y);
   }
 
-  // Beach
-  const sand = ctx.createLinearGradient(0, 0, BEACH, 0);
-  sand.addColorStop(0, '#fde68a');
-  sand.addColorStop(1, '#fef3c7');
-  ctx.fillStyle = sand;
-  ctx.fillRect(0, 0, BEACH, H);
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  const foam = reduced ? 0 : Math.sin(t * 1.6) * 6;
-  ctx.fillRect(BEACH - 8 + foam, 0, 10, H);
-
-  // Lineup zone
+  // Lineup zone (top)
   ctx.fillStyle = 'rgba(251,191,36,0.25)';
-  ctx.fillRect(LINEUP_X, 0, W - LINEUP_X, H);
+  ctx.fillRect(0, 0, W, LINEUP_Y);
   ctx.strokeStyle = 'rgba(251,191,36,0.9)';
   ctx.setLineDash([8, 8]);
-  ctx.beginPath(); ctx.moveTo(LINEUP_X, 0); ctx.lineTo(LINEUP_X, H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, LINEUP_Y); ctx.lineTo(W, LINEUP_Y); ctx.stroke();
   ctx.setLineDash([]);
 
-  // Labels
-  ctx.font = '800 15px system-ui';
-  ctx.fillStyle = 'rgba(131,24,67,0.75)';
-  ctx.fillText(s.peak, BEACH + 18, 30);
-  ctx.fillStyle = 'rgba(6,95,70,0.8)';
-  ctx.fillText(s.channel, BEACH + 18, H - 18);
-  ctx.fillStyle = 'rgba(146,64,14,0.9)';
-  ctx.fillText(s.lineup, LINEUP_X + 8, 30);
-  ctx.save();
-  ctx.translate(26, H / 2); ctx.rotate(-Math.PI / 2);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(146,64,14,0.75)';
-  ctx.fillText(s.beach, 0, 0);
-  ctx.restore();
+  // Beach (bottom)
+  const sand = ctx.createLinearGradient(0, H - BEACH_H, 0, H);
+  sand.addColorStop(0, '#fef3c7');
+  sand.addColorStop(1, '#fde68a');
+  ctx.fillStyle = sand;
+  ctx.fillRect(0, H - BEACH_H, W, BEACH_H);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  const foam = reduced ? 0 : Math.sin(t * 1.6) * 6;
+  ctx.fillRect(0, H - BEACH_H - 5 + foam, W, 10);
 
-  // Waves: whitewater bands, tall at peak, fading through channel
+  // Labels
+  ctx.font = '800 16px system-ui';
+  ctx.fillStyle = 'rgba(131,24,67,0.8)';
+  ctx.fillText(s.peak, 18, 150);
+  ctx.fillStyle = 'rgba(6,95,70,0.85)';
+  ctx.fillText(s.channel, W - 118, 150);
+  ctx.fillStyle = 'rgba(146,64,14,0.95)';
+  ctx.fillText(s.lineup, 18, 34);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(146,64,14,0.8)';
+  ctx.fillText(s.beach, W / 2, H - 42);
+  ctx.textAlign = 'left';
+
+  // Waves: horizontal whitewater bands rolling DOWN, tall at peak (left)
   for (const w of g.waves) {
-    for (let y = 0; y < H; y += 14) {
-      const frac = y / H;
-      const strength = frac < PEAK_Y ? 1 : frac > CHANNEL_Y ? 0.15 : 0.55;
-      const wobble = reduced ? 0 : Math.sin(t * 4 + y * 0.05) * 5;
+    for (let x = 0; x < W; x += 16) {
+      const frac = x / W;
+      const strength = frac < PEAK_X ? 1 : frac > CHANNEL_X ? 0.15 : 0.55;
+      const wobble = reduced ? 0 : Math.sin(t * 4 + x * 0.05) * 5;
       ctx.fillStyle = `rgba(255,255,255,${0.25 + strength * 0.65})`;
-      const width = 12 + strength * 30;
+      const thick = 12 + strength * 30;
       ctx.beginPath();
-      ctx.ellipse(w.x + wobble, y + 7, width / 2, 9 + strength * 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 8, w.y + wobble, 11 + strength * 7, thick / 2, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Crest line at peak
     ctx.strokeStyle = 'rgba(255,255,255,0.95)';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(w.x + 16, 0);
-    ctx.lineTo(w.x + 16, H * PEAK_Y);
+    ctx.moveTo(0, w.y - 16);
+    ctx.lineTo(W * PEAK_X, w.y - 16);
     ctx.stroke();
   }
 
-  // Waiting surfers in lineup (dots on boards)
-  for (const [lx, ly] of [[895, 120], [915, 210], [890, 300]] as const) {
-    drawSurfer(ctx, lx, ly, 0.8, false, t, reduced);
+  // Waiting surfers in lineup (facing down toward beach/peak)
+  for (const [lx, ly] of [[150, 66], [330, 52], [520, 72]] as const) {
+    drawSurfer(ctx, lx, ly, Math.PI / 2, 0.8, false, false, t, reduced);
   }
 
-  // Player
   const ducking = phase === 'playing' && g.time < g.duckUntil;
+  const kicking = phase === 'playing' && g.time < g.kickUntil;
   const bob = reduced ? 0 : Math.sin(t * 2.4) * 3;
-  drawSurfer(ctx, g.x, g.y + bob, 1.25, ducking, g.paddlePhase, reduced, true);
+  drawSurfer(ctx, g.x, g.y + bob, g.heading, 1.25, ducking, kicking, g.paddlePhase, reduced, true);
 }
 
 function drawSurfer(
-  ctx: CanvasRenderingContext2D, x: number, y: number, scale: number,
-  ducking: boolean, phase: number, reduced: boolean, player = false,
+  ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, scale: number,
+  ducking: boolean, kicking: boolean, phase: number, reduced: boolean, player = false,
 ) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.rotate(heading); // nose = local +x; board turns toward movement
   ctx.scale(scale, scale);
   if (ducking) ctx.globalAlpha = 0.55;
-  const sink = ducking ? 7 : 0;
+  const sink = ducking ? 6 : 0;
+  // Kick wake
+  if (kicking && !reduced) {
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    for (const [wx, wy, r] of [[-38, -8, 7], [-46, 4, 9], [-36, 12, 6]] as const) {
+      ctx.beginPath(); ctx.arc(wx, wy, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   // Board
   ctx.fillStyle = player ? '#ec4899' : '#f8fafc';
   ctx.beginPath();
-  ctx.ellipse(0, 6 + sink, 30, 6, -0.06, 0, Math.PI * 2);
+  ctx.ellipse(0, sink, 32, 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = player ? '#a855f7' : '#94a3b8';
   ctx.beginPath();
-  ctx.ellipse(24, 4 + sink, 8, 4.5, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(25, sink, 9, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Body prone
-  ctx.strokeStyle = '#0f766e';
-  ctx.lineWidth = 7;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-16, 2 + sink);
-  ctx.quadraticCurveTo(2, -4 + sink, 14, -2 + sink);
-  ctx.stroke();
-  // Paddle arm
-  const arm = reduced ? 0 : Math.sin(phase) * 9;
+  // Legs trailing; kick = flutter + straightened posture
   ctx.strokeStyle = '#b45309';
   ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  const flutter = kicking && !reduced ? Math.sin(phase * 3.2) * 8 : 0;
+  ctx.beginPath(); ctx.moveTo(-14, -3 + sink); ctx.lineTo(-30, -6 + flutter + sink); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, 3 + sink); ctx.lineTo(-30, 6 - flutter + sink); ctx.stroke();
+  // Body prone; kick straightens core/posture (straighter, chest up)
+  ctx.strokeStyle = '#0f766e';
+  ctx.lineWidth = 8;
   ctx.beginPath();
-  ctx.moveTo(8, -2 + sink);
-  ctx.lineTo(14 + arm, 8 + sink);
+  ctx.moveTo(-16, sink);
+  if (kicking) ctx.lineTo(14, sink);
+  else ctx.quadraticCurveTo(0, -3 + sink, 14, sink);
   ctx.stroke();
-  // Head
+  // Both paddle arms alternating — every movement paddles
+  const arm = reduced ? 0 : Math.sin(phase) * 10;
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(8, -4 + sink); ctx.lineTo(14 + arm, -13 + sink); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(8, 4 + sink); ctx.lineTo(14 - arm, 13 + sink); ctx.stroke();
+  // Head (up a touch when kicking)
   ctx.fillStyle = '#b45309';
   ctx.beginPath();
-  ctx.arc(19, -7 + sink, 6.5, 0, Math.PI * 2);
+  ctx.arc(20, sink - (kicking ? 2 : 0), 6.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#1f2937';
   ctx.beginPath();
-  ctx.arc(18, -9.5 + sink, 6, Math.PI, Math.PI * 2);
+  ctx.arc(18.5, sink - 2 - (kicking ? 2 : 0), 5.5, Math.PI * 0.6, Math.PI * 1.7);
   ctx.fill();
   ctx.restore();
 }
