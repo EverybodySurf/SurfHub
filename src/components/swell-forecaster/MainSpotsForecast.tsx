@@ -279,13 +279,8 @@ function SpotCard({
               {r.region} · {r.difficulty}
             </p>
           </div>
-          {/* View-report pill (Luis, 2027-01-01): vivid mint→cyan fill
-              inside, pink→purple gradient OUTLINE (2px wrapper) stays,
-              fill brighter on card hover. */}
-          <span className="inline-flex shrink-0 rounded-full bg-gradient-to-r from-pink-400 to-purple-500 p-[2px] shadow-[0_2px_10px_rgba(190,40,160,0.35)]">
-            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-300/80 via-teal-300/80 to-cyan-400/80 px-2.5 py-1 text-xs font-semibold text-white [text-shadow:0_1px_2px_rgba(0,70,70,0.55)] transition group-hover:from-emerald-300/95 group-hover:via-teal-300/95 group-hover:to-cyan-400/95">
-              {t('reports.viewReport')} <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-            </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">
+            {t('reports.viewReport')} <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
           </span>
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-x-4 gap-y-1">
