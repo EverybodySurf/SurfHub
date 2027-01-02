@@ -15,13 +15,14 @@ const W = 720;
 const H = 960;
 const BEACH_H = 110; // sand at bottom
 const LINEUP_Y = 118; // reach above here to win
-const PEAK_X = 0.42; // left of this fraction: breaking zone
-const CHANNEL_X = 0.62; // right of this fraction: calm channel
-const KICK_COST = 12;
-const KICK_COOLDOWN = 2.5;
+const PEAK_X = 0.46; // left of this fraction: breaking zone (harder, Luis)
+const CHANNEL_X = 0.68; // right: narrower calm channel
+const KICK_COST = 15;
+const KICK_COOLDOWN = 3.2;
 
 type Phase = 'ready' | 'playing' | 'won' | 'out';
 interface Wave { y: number; speed: number; hit: boolean }
+interface Particle { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number }
 interface GameState {
   x: number; y: number; vx: number; vy: number; heading: number;
   stamina: number; score: number; time: number;
@@ -29,7 +30,7 @@ interface GameState {
   duckUntil: number; duckCooldown: number; invulnUntil: number;
   kickUntil: number; kickCooldown: number; kickUsed: boolean;
   channelFound: boolean; washbacks: number; cleanDucks: number;
-  tip: string; tipUntil: number; paddlePhase: number; moving: boolean;
+  tip: string; tipUntil: number; paddlePhase: number; moving: boolean; particles: Particle[];
 }
 
 const STR: Record<Lang, Record<string, string>> = {
@@ -155,7 +156,7 @@ function freshState(): GameState {
     duckUntil: 0, duckCooldown: 0, invulnUntil: 0,
     kickUntil: 0, kickCooldown: 0, kickUsed: false,
     channelFound: false, washbacks: 0, cleanDucks: 0,
-    tip: '', tipUntil: 0, paddlePhase: 0, moving: false,
+    tip: '', tipUntil: 0, paddlePhase: 0, moving: false, particles: [],
   };
 }
 
@@ -176,6 +177,7 @@ export function PaddleOutGame() {
   const [isFs, setIsFs] = useState(false);
   const [pseudoFs, setPseudoFs] = useState(false);
   const stateRef = useRef<GameState>(freshState());
+  const viewWRef = useRef(W);
   // desired direction vector (keyboard/touch/gamepad merged each frame)
   const inputRef = useRef({ dx: 0, dy: 0, paddle: false, steer: 0 });
   const keysRef = useRef(new Set<string>());
@@ -209,10 +211,10 @@ export function PaddleOutGame() {
   const duck = useCallback(() => {
     const g = stateRef.current;
     if (phaseRef.current !== 'playing') return;
-    if (g.time < g.duckCooldown || g.stamina < 6) return;
+    if (g.time < g.duckCooldown || g.stamina < 8) return;
     g.duckUntil = g.time + 0.55;
     g.duckCooldown = g.time + 1.1;
-    g.stamina = Math.max(0, g.stamina - 6);
+    g.stamina = Math.max(0, g.stamina - 8);
   }, []);
 
   const kick = useCallback(() => {
@@ -257,6 +259,24 @@ export function PaddleOutGame() {
       window.removeEventListener('gamepaddisconnected', padOff);
     };
   }, [duck, kick, start]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const parent = canvas?.parentElement;
+    if (!canvas || !parent) return;
+    const fit = () => {
+      const r = parent.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return;
+      viewWRef.current = Math.max(500, Math.min(1150, Math.round(H * (r.width / r.height))));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(parent);
+    return () => ro.disconnect();
+  }, [fullscreenActive]);
 
   useEffect(() => {
     let raf = 0;
@@ -306,8 +326,9 @@ export function PaddleOutGame() {
 
       if (phaseRef.current === 'playing') {
         g.time += dt;
-        const inChannel = g.x > W * CHANNEL_X;
-        const inPeak = g.x < W * PEAK_X;
+        const vw = viewWRef.current;
+        const inChannel = g.x > vw * CHANNEL_X;
+        const inPeak = g.x < vw * PEAK_X;
         const ducking = g.time < g.duckUntil;
         const inp = inputRef.current;
         const wantsMove = (inp.dx !== 0 || inp.dy !== 0 || inp.paddle) && !ducking;
@@ -323,41 +344,42 @@ export function PaddleOutGame() {
         // Paddle along heading — every movement is paddling
         g.moving = wantsMove;
         if (wantsMove) {
-          const power = g.stamina > 0 ? 330 : 120;
+          const power = g.stamina > 0 ? 350 : 120;
           g.vx += Math.cos(g.heading) * power * dt;
           g.vy += Math.sin(g.heading) * power * dt;
-          g.stamina = Math.max(0, g.stamina - dt * 7);
+          g.stamina = Math.max(0, g.stamina - dt * 8.5);
         }
         const speed = Math.hypot(g.vx, g.vy);
         if (speed > 18) g.paddlePhase += dt * (6 + speed * 0.045);
 
         // Channel current pushes UP/out + stamina regen
         if (inChannel && g.y < H - BEACH_H - 60) {
-          g.vy -= 30 * dt;
-          g.stamina = Math.min(100, g.stamina + dt * 5);
+          g.vy -= 24 * dt;
+          g.vx -= 11 * dt; // channel drift pulls toward the peak — hold your line
+          g.stamina = Math.min(100, g.stamina + dt * 4);
           if (!g.channelFound) {
             g.channelFound = true;
             g.score += 150;
             g.tip = s.tipChannel; g.tipUntil = g.time + 4;
           }
         }
-        if (!wantsMove && !inPeak) g.stamina = Math.min(100, g.stamina + dt * 3);
+        if (!wantsMove && !inPeak) g.stamina = Math.min(100, g.stamina + dt * 2);
         if (g.stamina <= 25 && g.time > g.tipUntil) { g.tip = s.tipRest; g.tipUntil = g.time + 3; }
 
         g.vx *= Math.pow(0.32, dt);
         g.vy *= Math.pow(0.32, dt);
         g.x += g.vx * dt;
         g.y += g.vy * dt;
-        g.x = Math.max(36, Math.min(W - 36, g.x));
+        g.x = Math.max(36, Math.min(vw - 36, g.x));
         g.y = Math.max(40, Math.min(H - BEACH_H + 26, g.y));
 
         // Sets roll shoreward: spawn at top, travel DOWN to beach
         g.nextWave -= dt;
         if (g.nextWave <= 0) {
           g.setCount += 1;
-          const inSet = g.setCount % 4 !== 0;
-          g.waves.push({ y: -30, speed: 105 + Math.random() * 35, hit: false });
-          g.nextWave = inSet ? 2.1 + Math.random() * 0.9 : 4.2;
+          const inSet = g.setCount % 5 !== 0;
+          g.waves.push({ y: -30, speed: 132 + Math.random() * 46, hit: false });
+          g.nextWave = inSet ? 1.65 + Math.random() * 0.75 : 3.1;
         }
         for (const w of g.waves) {
           w.y += w.speed * dt;
@@ -371,9 +393,9 @@ export function PaddleOutGame() {
             } else if (!ducking && strength > 0.3) {
               w.hit = true;
               g.washbacks += 1;
-              g.vy = 200 * strength; // washed back toward beach
-              g.stamina = Math.max(0, g.stamina - 14 * strength);
-              g.invulnUntil = g.time + 1.2;
+              g.vy = 258 * strength; // washed back toward beach
+              g.stamina = Math.max(0, g.stamina - 18 * strength);
+              g.invulnUntil = g.time + 0.9;
               g.tip = s.tipInside; g.tipUntil = g.time + 3.4;
             }
           }
@@ -391,6 +413,24 @@ export function PaddleOutGame() {
           setPhaseBoth('won');
         }
 
+        // Spray/foam particles (capped for 60fps)
+        if (!reduced.current && g.particles.length < 240) {
+          for (const w of g.waves) {
+            if (Math.random() < 0.55) g.particles.push({
+              x: Math.random() * vw * PEAK_X, y: w.y - 14,
+              vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 70,
+              r: 2 + Math.random() * 5, life: 0, max: 0.7 + Math.random() * 0.7,
+            });
+          }
+          if (speed > 60 && Math.random() < 0.8) g.particles.push({
+            x: g.x - Math.cos(g.heading) * 34, y: g.y - Math.sin(g.heading) * 34,
+            vx: -g.vx * 0.25, vy: -g.vy * 0.25 + 24,
+            r: 3 + Math.random() * 6, life: 0, max: 0.9,
+          });
+        }
+        for (const pt of g.particles) { pt.life += dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 130 * dt; }
+        g.particles = g.particles.filter((pt) => pt.life < pt.max);
+
         hudTick += dt;
         if (hudTick > 0.12) {
           hudTick = 0;
@@ -401,7 +441,7 @@ export function PaddleOutGame() {
           });
         }
       }
-      draw(canvasRef.current, g, s, phaseRef.current, reduced.current, now / 1000);
+      draw(canvasRef.current, g, s, phaseRef.current, reduced.current, now / 1000, viewWRef.current);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
@@ -429,28 +469,12 @@ export function PaddleOutGame() {
   const lowStamina = phase === 'playing' && hud.stamina <= 25;
 
   return (
-    <main className="mx-auto max-w-2xl px-4 pb-16 pt-24">
-      <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-primary">
-        <Waves className="h-4 w-4" /> {s.level}
-      </p>
-      <h1 className="mt-1 text-4xl font-extrabold leading-tight sm:text-5xl">{s.title}</h1>
-      <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{s.intro}</p>
-
-      <div
-        ref={containerRef}
-        className={pseudoFs
-          ? 'fixed inset-0 z-50 flex items-center justify-center bg-teal-950'
-          : fullscreenActive
-            ? 'flex h-full w-full items-center justify-center bg-teal-950'
-            : 'relative mx-auto mt-6 max-w-xl'}
-      >
-        <div
-          className="relative overflow-hidden shadow-lg ring-1 ring-black/5"
-          style={fullscreenActive
-            ? { width: 'min(100vw, 75dvh)', borderRadius: 0 }
-            : { width: '100%', borderRadius: '1.5rem' }}
-        >
-          <canvas ref={canvasRef} width={W} height={H} className="block aspect-[3/4] w-full touch-none select-none" aria-label={s.title} />
+    <div
+      ref={containerRef}
+      className="fixed inset-0 z-[70] h-dvh w-full overflow-hidden bg-teal-950"
+    >
+        <div className="relative h-full w-full overflow-hidden">
+          <canvas ref={canvasRef} width={W} height={H} className="block h-full w-full touch-none select-none" aria-label={s.title} />
 
           {lowStamina && (
             <div aria-hidden className="pointer-events-none absolute inset-0 z-10 animate-pulse shadow-[inset_0_0_70px_22px_rgba(220,38,38,0.45)]" />
@@ -480,6 +504,9 @@ export function PaddleOutGame() {
             {fullscreenActive ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
           </button>
 
+          <p className="pointer-events-none absolute left-3 top-[4.25rem] z-20 flex items-center gap-1.5 rounded-full bg-teal-950/30 px-3 py-1 text-xs font-bold uppercase tracking-widest text-white/90 backdrop-blur-md">
+            <Waves className="h-3.5 w-3.5" /> {s.title} · {s.level}
+          </p>
           {hud.tip && phase === 'playing' && (
             <p role="status" className="absolute left-1/2 top-16 z-20 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-white/40 bg-teal-950/45 px-4 py-2 text-center text-sm font-semibold text-white backdrop-blur-md">
               {hud.tip}
@@ -495,7 +522,7 @@ export function PaddleOutGame() {
               steer with one thumb, hold Paddle with the other */}
           {phase === 'playing' && (
             <>
-              <div className="absolute bottom-4 left-4 z-20 flex gap-3">
+              <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-20 flex gap-3">
                 <button type="button" aria-label={s.left} {...holdSteer(-1)} className={`${glass} h-[4.5rem] w-[4.5rem]`}>
                   <ChevronLeft className="h-10 w-10" />
                 </button>
@@ -503,7 +530,7 @@ export function PaddleOutGame() {
                   <ChevronRight className="h-10 w-10" />
                 </button>
               </div>
-              <div className="absolute bottom-4 right-4 z-20 flex flex-col items-end gap-3">
+              <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-20 flex flex-col items-end gap-3">
                 <div className="flex gap-3">
                   <button
                     type="button" onClick={kick} disabled={!hud.kickReady}
@@ -543,7 +570,7 @@ export function PaddleOutGame() {
                   </p>
                 </>
               ) : (
-                <p className="max-w-md text-lg font-semibold">{s.intro}</p>
+                <><p className="text-4xl font-extrabold">{s.title}</p><p className="mt-1 text-sm font-bold uppercase tracking-widest text-cyan-200">{s.level}</p><p className="mt-3 max-w-md text-lg font-semibold">{s.intro}</p></>
               )}
               <button
                 type="button" onClick={start}
@@ -555,32 +582,70 @@ export function PaddleOutGame() {
             </div>
           )}
         </div>
-      </div>
-      <p className="mx-auto mt-3 max-w-xl text-xs text-muted-foreground">{s.controls}</p>
-    </main>
+      <p className="pointer-events-none absolute bottom-1 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap text-[11px] font-medium text-teal-950/70 md:block">{s.controls}</p>
+    </div>
   );
 }
 
 function draw(
   canvas: HTMLCanvasElement | null, g: GameState,
-  s: Record<string, string>, phase: Phase, reduced: boolean, t: number,
+  s: Record<string, string>, phase: Phase, reduced: boolean, t: number, W: number,
 ) {
   const ctx = canvas?.getContext('2d');
   if (!canvas || !ctx) return;
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
 
   // Ocean: deep at lineup (top), turquoise inside (bottom)
-  const ocean = ctx.createLinearGradient(0, 0, 0, H - BEACH_H);
-  ocean.addColorStop(0, '#0e7490');
-  ocean.addColorStop(0.55, '#22d3ee');
-  ocean.addColorStop(1, '#67e8f9');
+  const ocean = ctx.createLinearGradient(0, 0, W * 0.35, H - BEACH_H);
+  ocean.addColorStop(0, '#083344');
+  ocean.addColorStop(0.32, '#0e7490');
+  ocean.addColorStop(0.62, '#0891b2');
+  ocean.addColorStop(0.85, '#22d3ee');
+  ocean.addColorStop(1, '#a5f3fc');
   ctx.fillStyle = ocean;
   ctx.fillRect(0, 0, W, H);
+  // Depth patches + sun caustic streaks (deterministic, cheap)
+  for (let i = 0; i < 26; i++) {
+    const px = ((i * 173) % 100) / 100 * W;
+    const py = ((i * 271) % 100) / 100 * (H - BEACH_H);
+    const pr = 60 + (i % 5) * 34;
+    const rg = ctx.createRadialGradient(px, py, 0, px, py, pr);
+    rg.addColorStop(0, i % 3 ? 'rgba(255,255,255,0.07)' : 'rgba(8,47,73,0.13)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+  }
+  if (!reduced) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 14; i++) {
+      const yy = ((i * 97 + t * 22) % (H - BEACH_H));
+      const xx = ((i * 211) % 100) / 100 * W;
+      ctx.beginPath(); ctx.moveTo(xx, yy); ctx.quadraticCurveTo(xx + 34, yy + 7, xx + 72, yy); ctx.stroke();
+    }
+  }
 
   // Peak zone (left) + channel lane (right, calm mint)
-  ctx.fillStyle = 'rgba(236,72,153,0.10)';
+  const peakGrad = ctx.createLinearGradient(0, 0, W * PEAK_X, 0);
+  peakGrad.addColorStop(0, 'rgba(190,24,93,0.20)');
+  peakGrad.addColorStop(1, 'rgba(236,72,153,0.02)');
+  ctx.fillStyle = peakGrad;
   ctx.fillRect(0, 0, W * PEAK_X, H - BEACH_H);
-  ctx.fillStyle = 'rgba(167,243,208,0.35)';
+  const chanGrad = ctx.createLinearGradient(W * CHANNEL_X, 0, W, 0);
+  chanGrad.addColorStop(0, 'rgba(167,243,208,0.10)');
+  chanGrad.addColorStop(1, 'rgba(110,231,183,0.42)');
+  ctx.fillStyle = chanGrad;
   ctx.fillRect(W * CHANNEL_X, 0, W * (1 - CHANNEL_X), H - BEACH_H);
+  // Channel current streaks flowing up/out
+  if (!reduced) {
+    ctx.strokeStyle = 'rgba(236,253,245,0.45)';
+    ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const cx = W * (CHANNEL_X + 0.05 + (i % 3) * 0.09);
+      const cy = H - BEACH_H - ((i * 137 + t * 95) % (H - BEACH_H - 80));
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 5, cy - 42); ctx.stroke();
+    }
+  }
 
   // Current arrows in channel pointing UP/out
   ctx.fillStyle = 'rgba(6,95,70,0.5)';
@@ -600,13 +665,32 @@ function draw(
 
   // Beach (bottom)
   const sand = ctx.createLinearGradient(0, H - BEACH_H, 0, H);
-  sand.addColorStop(0, '#fef3c7');
-  sand.addColorStop(1, '#fde68a');
+  sand.addColorStop(0, '#fff7d6');
+  sand.addColorStop(0.35, '#fde68a');
+  sand.addColorStop(1, '#f59e0b');
   ctx.fillStyle = sand;
   ctx.fillRect(0, H - BEACH_H, W, BEACH_H);
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  // Wet-sand sheen + speckles + footprints
+  ctx.fillStyle = 'rgba(217,119,6,0.20)';
+  ctx.fillRect(0, H - BEACH_H, W, 26);
+  for (let i = 0; i < 130; i++) {
+    ctx.fillStyle = i % 4 ? 'rgba(180,83,9,0.28)' : 'rgba(255,255,255,0.55)';
+    ctx.fillRect(((i * 167) % 100) / 100 * W, H - BEACH_H + 8 + ((i * 89) % (BEACH_H - 16)), 2.4, 2.4);
+  }
+  ctx.fillStyle = 'rgba(146,64,14,0.30)';
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5 + (i % 2 ? 13 : -13), H - 18 - i * 13, 6, 9, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Animated foam edge (scalloped)
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
   const foam = reduced ? 0 : Math.sin(t * 1.6) * 6;
-  ctx.fillRect(0, H - BEACH_H - 5 + foam, W, 10);
+  for (let x = -20; x < W + 20; x += 34) {
+    ctx.beginPath();
+    ctx.ellipse(x, H - BEACH_H - 2 + foam + (reduced ? 0 : Math.sin(t * 2.2 + x * 0.04) * 3), 24, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Labels
   ctx.font = '800 16px system-ui';
@@ -621,28 +705,62 @@ function draw(
   ctx.fillText(s.beach, W / 2, H - 42);
   ctx.textAlign = 'left';
 
-  // Waves: horizontal whitewater bands rolling DOWN, tall at peak (left)
+  // Waves: glassy face, curling lip, textured whitewater rolling DOWN
   for (const w of g.waves) {
-    for (let x = 0; x < W; x += 16) {
+    // Wave face (translucent teal wall above the foam, tallest at peak)
+    const face = ctx.createLinearGradient(0, w.y - 74, 0, w.y + 8);
+    face.addColorStop(0, 'rgba(8,145,178,0)');
+    face.addColorStop(0.75, 'rgba(14,116,144,0.34)');
+    face.addColorStop(1, 'rgba(165,243,252,0.55)');
+    ctx.fillStyle = face;
+    ctx.beginPath();
+    ctx.moveTo(0, w.y - 70);
+    ctx.lineTo(W * PEAK_X, w.y - 70);
+    ctx.lineTo(W * CHANNEL_X, w.y - 26);
+    ctx.lineTo(W, w.y - 14);
+    ctx.lineTo(W, w.y + 10);
+    ctx.lineTo(0, w.y + 10);
+    ctx.closePath(); ctx.fill();
+    // Whitewater foam texture
+    for (let x = 0; x < W; x += 13) {
       const frac = x / W;
       const strength = frac < PEAK_X ? 1 : frac > CHANNEL_X ? 0.15 : 0.55;
-      const wobble = reduced ? 0 : Math.sin(t * 4 + x * 0.05) * 5;
-      ctx.fillStyle = `rgba(255,255,255,${0.25 + strength * 0.65})`;
-      const thick = 12 + strength * 30;
+      const wobble = reduced ? 0 : Math.sin(t * 4.4 + x * 0.055) * 6;
+      const thick = 14 + strength * 40;
+      ctx.fillStyle = `rgba(255,255,255,${0.22 + strength * 0.68})`;
       ctx.beginPath();
-      ctx.ellipse(x + 8, w.y + wobble, 11 + strength * 7, thick / 2, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 7, w.y + wobble, 10 + strength * 8, thick / 2, 0, 0, Math.PI * 2);
       ctx.fill();
+      if (strength > 0.5) {
+        ctx.fillStyle = 'rgba(207,250,254,0.75)';
+        ctx.beginPath();
+        ctx.arc(x + 4, w.y - thick / 3 + wobble, 3.6, 0, Math.PI * 2);
+        ctx.arc(x + 11, w.y + thick / 4 + wobble, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = 4;
+    // Curling lip line over the peak + spray glow
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,255,255,0.95)';
+    ctx.shadowBlur = reduced ? 0 : 13;
+    ctx.strokeStyle = 'rgba(255,255,255,0.98)';
+    ctx.lineWidth = 5.5; ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(0, w.y - 16);
-    ctx.lineTo(W * PEAK_X, w.y - 16);
+    ctx.moveTo(-4, w.y - 20);
+    ctx.quadraticCurveTo(W * PEAK_X * 0.55, w.y - 34, W * PEAK_X, w.y - 18);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // Spray / wake particles
+  for (const pt of g.particles) {
+    const a = Math.max(0, 1 - pt.life / pt.max);
+    ctx.fillStyle = `rgba(255,255,255,${a * 0.85})`;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (1 + pt.life), 0, Math.PI * 2); ctx.fill();
   }
 
   // Waiting surfers in lineup (facing down toward beach/peak)
-  for (const [lx, ly] of [[150, 66], [330, 52], [520, 72]] as const) {
+  for (const [lx, ly] of [[W * 0.2, 66], [W * 0.46, 50], [W * 0.72, 72], [W * 0.9, 54]] as const) {
     drawSurfer(ctx, lx, ly, Math.PI / 2, 0.8, false, false, t, reduced);
   }
 
@@ -669,8 +787,14 @@ function drawSurfer(
       ctx.beginPath(); ctx.arc(wx, wy, r, 0, Math.PI * 2); ctx.fill();
     }
   }
-  // Board
-  ctx.fillStyle = player ? '#ec4899' : '#f8fafc';
+  // Soft shadow on the water
+  ctx.fillStyle = 'rgba(8,47,73,0.30)';
+  ctx.beginPath(); ctx.ellipse(3, sink + 7, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
+  // Board with gradient + stringer stripe
+  const boardGrad = ctx.createLinearGradient(-32, 0, 32, 0);
+  if (player) { boardGrad.addColorStop(0, '#db2777'); boardGrad.addColorStop(0.6, '#ec4899'); boardGrad.addColorStop(1, '#f9a8d4'); }
+  else { boardGrad.addColorStop(0, '#cbd5e1'); boardGrad.addColorStop(1, '#ffffff'); }
+  ctx.fillStyle = boardGrad;
   ctx.beginPath();
   ctx.ellipse(0, sink, 32, 8, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -678,6 +802,9 @@ function drawSurfer(
   ctx.beginPath();
   ctx.ellipse(25, sink, 9, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = player ? 'rgba(255,255,255,0.85)' : 'rgba(100,116,139,0.7)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(-28, sink); ctx.lineTo(30, sink); ctx.stroke();
   // Legs trailing; kick = flutter + straightened posture
   ctx.strokeStyle = '#b45309';
   ctx.lineWidth = 5;
