@@ -186,13 +186,36 @@ export function PaddleOutGame() {
   const phaseRef = useRef<Phase>('ready');
   const [phase, setPhase] = useState<Phase>('ready');
   const [padName, setPadName] = useState('');
-  const [hud, setHud] = useState({ score: 0, stamina: 100, time: 0, tip: '', kickReady: true });
+  const [paddleHeld, setPaddleHeld] = useState(false);
+  const [steerHeld, setSteerHeld] = useState(0);
+  const padPaddleLatch = useRef(false); // ignore a gamepad A/X still held from starting until released
+  const [hud, setHud] = useState({ score: 0, stamina: 100, time: 0, tip: '', kickReady: true, paddleActive: false });
   const [final, setFinal] = useState({ score: 0, time: 0, washbacks: 0, ducks: 0 });
   const reduced = useRef(false);
 
   const setPhaseBoth = (p: Phase) => { phaseRef.current = p; setPhase(p); };
   const fullscreenActive = isFs || pseudoFs;
+  // Paddle thrust must NEVER stick: every release path funnels through here.
+  const syncTouch = useCallback(() => {
+    // Steer alone only turns the board — paddle thrust needs the Paddle button itself.
+    touchRef.current.paddle = paddlePointers.current.size > 0;
+    const dirs = Array.from(steerPointers.current.values());
+    touchRef.current.steer = dirs.length ? dirs[dirs.length - 1] : 0;
+    setPaddleHeld(paddlePointers.current.size > 0);
+    setSteerHeld(touchRef.current.steer);
+  }, []);
+  const clearAllInput = useCallback(() => {
+    paddlePointers.current.clear();
+    steerPointers.current.clear();
+    keysRef.current.clear();
+    touchRef.current = { paddle: false, steer: 0 };
+    inputRef.current = { dx: 0, dy: 0, paddle: false, steer: 0 };
+    setPaddleHeld(false);
+    setSteerHeld(0);
+    setHud((h) => (h.paddleActive ? { ...h, paddleActive: false } : h));
+  }, []);
   const toggleFullscreen = useCallback(async () => {
+    clearAllInput();
     try {
       if (document.fullscreenElement) { await document.exitFullscreen(); return; }
       if (pseudoFs) { setPseudoFs(false); return; }
@@ -200,13 +223,13 @@ export function PaddleOutGame() {
       if (el?.requestFullscreen) await el.requestFullscreen();
       else setPseudoFs(true); // iPad Safari fallback: maximized fixed layout
     } catch { setPseudoFs(true); }
-  }, [pseudoFs]);
+  }, [pseudoFs, clearAllInput]);
   useEffect(() => {
-    const onFs = () => setIsFs(!!document.fullscreenElement);
+    const onFs = () => { clearAllInput(); setIsFs(!!document.fullscreenElement); };
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
-  const start = useCallback(() => { stateRef.current = freshState(); setPhaseBoth('playing'); }, []);
+  }, [clearAllInput]);
+  const start = useCallback(() => { clearAllInput(); padPaddleLatch.current = Array.from(navigator.getGamepads?.() ?? []).some((pad) => pad && (pad.buttons[0]?.pressed || pad.buttons[2]?.pressed)); stateRef.current = freshState(); setPhaseBoth('playing'); }, [clearAllInput]);
 
   const duck = useCallback(() => {
     const g = stateRef.current;
@@ -247,18 +270,31 @@ export function PaddleOutGame() {
     };
     const up = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
     const padOn = (e: GamepadEvent) => setPadName(e.gamepad.id.slice(0, 42));
-    const padOff = () => setPadName('');
+    const padOff = () => { clearAllInput(); setPadName(''); };
+    const onBlur = () => clearAllInput();
+    const onVis = () => { if (document.hidden) clearAllInput(); };
+    const onPointerRelease = (e: PointerEvent) => {
+      if (paddlePointers.current.delete(e.pointerId) || steerPointers.current.delete(e.pointerId)) syncTouch();
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('gamepadconnected', padOn);
     window.addEventListener('gamepaddisconnected', padOff);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pointerup', onPointerRelease);
+    window.addEventListener('pointercancel', onPointerRelease);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('gamepadconnected', padOn);
       window.removeEventListener('gamepaddisconnected', padOff);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pointerup', onPointerRelease);
+      window.removeEventListener('pointercancel', onPointerRelease);
     };
-  }, [duck, kick, start]);
+  }, [duck, kick, start, clearAllInput, syncTouch]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -302,7 +338,8 @@ export function PaddleOutGame() {
         const btn = (i: number) => !!pad.buttons[i]?.pressed;
         if (btn(14)) dx = -1; if (btn(15)) dx = 1;
         if (btn(12)) dy = -1; if (btn(13)) dy = 1;
-        if (btn(0) || btn(2)) paddle = true;
+        if (padPaddleLatch.current && !btn(0) && !btn(2)) padPaddleLatch.current = false;
+        if ((btn(0) || btn(2)) && !padPaddleLatch.current) paddle = true;
         const prev = padPrevRef.current;
         if (btn(1) && !prev[1]) duck();
         if ((btn(3) || btn(7)) && !(prev[3] || prev[7])) kick();
@@ -350,7 +387,7 @@ export function PaddleOutGame() {
           g.stamina = Math.max(0, g.stamina - dt * 8.5);
         }
         const speed = Math.hypot(g.vx, g.vy);
-        if (speed > 18) g.paddlePhase += dt * (6 + speed * 0.045);
+        if (wantsMove) g.paddlePhase += dt * (6 + speed * 0.045); // arms only while actively paddling, never on glide/wash-back
 
         // Channel current pushes UP/out + stamina regen
         if (inChannel && g.y < H - BEACH_H - 60) {
@@ -404,11 +441,13 @@ export function PaddleOutGame() {
 
         if (g.stamina <= 0) {
           g.stamina = 0;
+          clearAllInput(); g.moving = false;
           setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks });
           setPhaseBoth('out');
         } else if (g.y <= LINEUP_Y) {
           const timeBonus = Math.max(0, Math.round(600 - g.time * 8));
           g.score += 500 + timeBonus + Math.round(g.stamina * 2);
+          clearAllInput(); g.moving = false;
           setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks });
           setPhaseBoth('won');
         }
@@ -438,6 +477,7 @@ export function PaddleOutGame() {
             score: g.score, stamina: Math.round(g.stamina), time: Math.floor(g.time),
             tip: g.time < g.tipUntil ? g.tip : '',
             kickReady: g.time >= g.kickCooldown && g.stamina >= KICK_COST,
+            paddleActive: wantsMove,
           });
         }
       }
@@ -448,21 +488,34 @@ export function PaddleOutGame() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
 
-  const syncTouch = () => {
-    touchRef.current.paddle = paddlePointers.current.size > 0 || steerPointers.current.size > 0;
-    const dirs = Array.from(steerPointers.current.values());
-    touchRef.current.steer = dirs.length ? dirs[dirs.length - 1] : 0;
+  const releasePointer = (e: React.PointerEvent) => {
+    paddlePointers.current.delete(e.pointerId);
+    steerPointers.current.delete(e.pointerId);
+    try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    syncTouch();
   };
   const holdPaddle = {
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); paddlePointers.current.add(e.pointerId); syncTouch(); },
-    onPointerUp: (e: React.PointerEvent) => { paddlePointers.current.delete(e.pointerId); syncTouch(); },
-    onPointerCancel: (e: React.PointerEvent) => { paddlePointers.current.delete(e.pointerId); syncTouch(); },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* window release still clears */ }
+      paddlePointers.current.add(e.pointerId); syncTouch();
+    },
+    onPointerUp: releasePointer,
+    onPointerCancel: releasePointer,
+    onLostPointerCapture: releasePointer,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
   const holdSteer = (dir: number) => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); steerPointers.current.set(e.pointerId, dir); syncTouch(); },
-    onPointerUp: (e: React.PointerEvent) => { steerPointers.current.delete(e.pointerId); syncTouch(); },
-    onPointerCancel: (e: React.PointerEvent) => { steerPointers.current.delete(e.pointerId); syncTouch(); },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* window release still clears */ }
+      steerPointers.current.set(e.pointerId, dir); syncTouch();
+    },
+    onPointerUp: releasePointer,
+    onPointerCancel: releasePointer,
+    onLostPointerCapture: releasePointer,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
   const glass = 'flex items-center justify-center rounded-full border border-white/50 bg-white/25 text-teal-950 shadow-lg backdrop-blur-md transition active:scale-95 active:bg-white/45 touch-none select-none';
@@ -523,10 +576,10 @@ export function PaddleOutGame() {
           {phase === 'playing' && (
             <>
               <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-20 flex gap-3">
-                <button type="button" aria-label={s.left} {...holdSteer(-1)} className={`${glass} h-[4.5rem] w-[4.5rem]`}>
+                <button type="button" aria-label={s.left} aria-pressed={steerHeld === -1} {...holdSteer(-1)} className={`${glass} h-[4.5rem] w-[4.5rem] ${steerHeld === -1 ? 'scale-95 bg-white/55 ring-4 ring-cyan-200/70' : ''}`}>
                   <ChevronLeft className="h-10 w-10" />
                 </button>
-                <button type="button" aria-label={s.right} {...holdSteer(1)} className={`${glass} h-[4.5rem] w-[4.5rem]`}>
+                <button type="button" aria-label={s.right} aria-pressed={steerHeld === 1} {...holdSteer(1)} className={`${glass} h-[4.5rem] w-[4.5rem] ${steerHeld === 1 ? 'scale-95 bg-white/55 ring-4 ring-cyan-200/70' : ''}`}>
                   <ChevronRight className="h-10 w-10" />
                 </button>
               </div>
@@ -546,8 +599,8 @@ export function PaddleOutGame() {
                   </button>
                 </div>
                 <button
-                  type="button" {...holdPaddle}
-                  className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-white/60 bg-gradient-to-br from-emerald-300/80 via-teal-300/80 to-cyan-400/80 text-lg font-extrabold text-teal-950 shadow-xl backdrop-blur-md transition active:scale-95 touch-none select-none"
+                  type="button" aria-pressed={paddleHeld || hud.paddleActive} {...holdPaddle}
+                  className={`flex h-24 w-24 items-center justify-center rounded-full border-2 text-lg font-extrabold text-teal-950 shadow-xl backdrop-blur-md transition touch-none select-none ${(paddleHeld || hud.paddleActive) ? 'scale-95 border-white bg-gradient-to-br from-emerald-200 via-teal-200 to-cyan-300 ring-4 ring-white/80' : 'border-white/60 bg-gradient-to-br from-emerald-300/80 via-teal-300/80 to-cyan-400/80'}`}
                 >
                   {s.paddle}
                 </button>
@@ -761,18 +814,18 @@ function draw(
 
   // Waiting surfers in lineup (facing down toward beach/peak)
   for (const [lx, ly] of [[W * 0.2, 66], [W * 0.46, 50], [W * 0.72, 72], [W * 0.9, 54]] as const) {
-    drawSurfer(ctx, lx, ly, Math.PI / 2, 0.8, false, false, t, reduced);
+    drawSurfer(ctx, lx, ly, Math.PI / 2, 0.8, false, false, t, reduced, false, true);
   }
 
   const ducking = phase === 'playing' && g.time < g.duckUntil;
   const kicking = phase === 'playing' && g.time < g.kickUntil;
   const bob = reduced ? 0 : Math.sin(t * 2.4) * 3;
-  drawSurfer(ctx, g.x, g.y + bob, g.heading, 1.25, ducking, kicking, g.paddlePhase, reduced, true);
+  drawSurfer(ctx, g.x, g.y + bob, g.heading, 1.25, ducking, kicking, g.paddlePhase, reduced, true, phase === 'playing' && g.moving);
 }
 
 function drawSurfer(
   ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, scale: number,
-  ducking: boolean, kicking: boolean, phase: number, reduced: boolean, player = false,
+  ducking: boolean, kicking: boolean, phase: number, reduced: boolean, player = false, paddling = false,
 ) {
   ctx.save();
   ctx.translate(x, y);
@@ -821,7 +874,7 @@ function drawSurfer(
   else ctx.quadraticCurveTo(0, -3 + sink, 14, sink);
   ctx.stroke();
   // Both paddle arms alternating — every movement paddles
-  const arm = reduced ? 0 : Math.sin(phase) * 10;
+  const arm = paddling && !reduced ? Math.sin(phase) * 10 : 0; // arms rest unless actively paddling
   ctx.strokeStyle = '#b45309';
   ctx.lineWidth = 5;
   ctx.beginPath(); ctx.moveTo(8, -4 + sink); ctx.lineTo(14 + arm, -13 + sink); ctx.stroke();
