@@ -23,6 +23,7 @@ const KICK_COOLDOWN = 3.2;
 type Phase = 'ready' | 'playing' | 'won' | 'out';
 interface Wave { y: number; speed: number; hit: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number }
+interface Rider { x: number; y: number; vx: number; vy: number; hit: boolean; scored: boolean; hue: number }
 interface GameState {
   x: number; y: number; vx: number; vy: number; heading: number;
   stamina: number; score: number; time: number;
@@ -31,6 +32,7 @@ interface GameState {
   kickUntil: number; kickCooldown: number; kickUsed: boolean;
   channelFound: boolean; washbacks: number; cleanDucks: number;
   tip: string; tipUntil: number; paddlePhase: number; moving: boolean; particles: Particle[];
+  rider: Rider | null; riderTimer: number; giveways: number; riderCount: number;
 }
 
 const STR: Record<Lang, Record<string, string>> = {
@@ -49,6 +51,7 @@ const STR: Record<Lang, Record<string, string>> = {
     washbacks: 'Wash-backs', ducks: 'Clean duck dives',
     kick: 'Kick', tipKick: 'The kick — surfing\'s hidden gem. A little leg kick, core engaged, posture straight: free boost. It costs energy, so save it for when it counts.', pad: 'Controller connected', left: 'Steer left', right: 'Steer right',
     fullscreen: 'Fullscreen', exitFullscreen: 'Exit fullscreen', out: 'Out of stamina', outSub: 'The ocean wins this round. Rest in the channel, let the current help, and save the kick for when it counts.', low: 'Low stamina!',
+    tipRider: 'Surfer up! A rider is coming down the line — give way, paddle into the whitewater, not the shoulder.', tipGiveWay: 'Clean give-way. You left the canvas free. +75', tipRiderHit: 'You were in the way! Paddle into the whitewater, never race the shoulder. -100', giveways: 'Clean give-ways',
   },
   fr: {
     title: 'Paddle Out', level: 'Niveau 1 · Point break',
@@ -65,6 +68,7 @@ const STR: Record<Lang, Record<string, string>> = {
     washbacks: 'Retours mousse', ducks: 'Canards propres',
     kick: 'Pied', tipKick: 'Le coup de pied — le secret caché. Petit coup de jambes, gainage, posture droite : boost gratuit. Il coûte de l\'énergie, garde-le pour le bon moment.', pad: 'Manette connectée', left: 'Tourner à gauche', right: 'Tourner à droite',
     fullscreen: 'Plein écran', exitFullscreen: 'Quitter le plein écran', out: 'Plus d\'énergie', outSub: 'L\'océan gagne cette manche. Repose-toi dans le chenal, laisse le courant aider, et garde le coup de pied pour le bon moment.', low: 'Énergie basse !',
+    tipRider: 'Surfeur debout ! Il descend la ligne — laisse passer, rame dans la mousse, pas sur l’épaule.', tipGiveWay: 'Passage propre. Tu as laissé la toile libre. +75', tipRiderHit: 'Tu étais sur son chemin ! Rame dans la mousse, jamais sur l’épaule. -100', giveways: 'Passages propres',
   },
   es: {
     title: 'Paddle Out', level: 'Nivel 1 · Point break',
@@ -81,6 +85,7 @@ const STR: Record<Lang, Record<string, string>> = {
     washbacks: 'Lavadas', ducks: 'Patos limpios',
     kick: 'Patada', tipKick: 'La patada — la joya escondida. Pequeña patada, core activo, postura recta: impulso extra. Cuesta energía, guárdala para cuando cuenta.', pad: 'Mando conectado', left: 'Girar a la izquierda', right: 'Girar a la derecha',
     fullscreen: 'Pantalla completa', exitFullscreen: 'Salir de pantalla completa', out: 'Sin energía', outSub: 'El océano gana esta ronda. Descansa en el canal, deja que la corriente ayude y guarda la patada para cuando cuenta.', low: '¡Energía baja!',
+    tipRider: '¡Surfer de pie! Baja por la línea — cede el paso, rema hacia la espuma, no hacia el hombro.', tipGiveWay: 'Cedida limpia. Dejaste el lienzo libre. +75', tipRiderHit: '¡Estabas en su camino! Rema hacia la espuma, nunca corras por el hombro. -100', giveways: 'Cedidas limpias',
   },
   pt: {
     title: 'Paddle Out', level: 'Nível 1 · Point break',
@@ -97,6 +102,7 @@ const STR: Record<Lang, Record<string, string>> = {
     washbacks: 'Lavagens', ducks: 'Mergulhos limpos',
     kick: 'Pontapé', tipKick: 'O pontapé — a joia escondida. Pequeno pontapé, core ativo, postura direita: impulso extra. Custa energia, guarda para quando conta.', pad: 'Comando ligado', left: 'Virar à esquerda', right: 'Virar à direita',
     fullscreen: 'Ecrã inteiro', exitFullscreen: 'Sair do ecrã inteiro', out: 'Sem energia', outSub: 'O oceano ganha esta ronda. Descansa no canal, deixa a corrente ajudar e guarda o pontapé para quando conta.', low: 'Energia baixa!',
+    tipRider: 'Surfer de pé! Vem a descer a linha — dá passagem, rema para a espuma, não para o ombro.', tipGiveWay: 'Passagem limpa. Deixaste a tela livre. +75', tipRiderHit: 'Estavas no caminho! Rema para a espuma, nunca corras pelo ombro. -100', giveways: 'Passagens limpas',
   },
   de: {
     title: 'Paddle Out', level: 'Level 1 · Point Break',
@@ -113,6 +119,7 @@ const STR: Record<Lang, Record<string, string>> = {
     washbacks: 'Zurückgespült', ducks: 'Saubere Duck Dives',
     kick: 'Kick', tipKick: 'Der Kick — das versteckte Juwel. Kleiner Beinkick, Core an, Haltung gerade: Extra-Schub. Kostet Kraft, spar ihn für den Moment.', pad: 'Gamepad verbunden', left: 'Links steuern', right: 'Rechts steuern',
     fullscreen: 'Vollbild', exitFullscreen: 'Vollbild beenden', out: 'Kraft leer', outSub: 'Der Ozean gewinnt diese Runde. Ruh dich im Kanal aus, lass die Strömung helfen und spar den Kick für den Moment.', low: 'Kraft niedrig!',
+    tipRider: 'Surfer steht! Er fährt die Linie herunter — mach Platz, paddle ins Weißwasser, nicht auf die Schulter.', tipGiveWay: 'Sauber ausgewichen. Die Leinwand blieb frei. +75', tipRiderHit: 'Du warst im Weg! Paddle ins Weißwasser, nie auf die Schulter. -100', giveways: 'Sauber ausgewichen',
   },
   it: {
     title: 'Paddle Out', level: 'Livello 1 · Point break',
@@ -129,6 +136,7 @@ const STR: Record<Lang, Record<string, string>> = {
     washbacks: 'Risciacqui', ducks: 'Anatre pulite',
     kick: 'Calcio', tipKick: 'Il calcio — la gemma nascosta. Piccolo calcio, core attivo, postura dritta: spinta extra. Costa energia, conservalo per quando conta.', pad: 'Controller connesso', left: 'Sterza a sinistra', right: 'Sterza a destra',
     fullscreen: 'Schermo intero', exitFullscreen: 'Esci da schermo intero', out: 'Energia finita', outSub: 'L\'oceano vince questo round. Riposa nel canale, lascia che la corrente aiuti e conserva il calcio per quando conta.', low: 'Energia bassa!',
+    tipRider: 'Surfer in piedi! Scende lungo la linea — lascia passare, rema nella schiuma, non sulla spalla.', tipGiveWay: 'Passaggio pulito. Hai lasciato libera la tela. +75', tipRiderHit: 'Eri sulla sua strada! Rema nella schiuma, mai sulla spalla. -100', giveways: 'Passaggi puliti',
   },
   nl: {
     title: 'Paddle Out', level: 'Level 1 · Point break',
@@ -145,6 +153,7 @@ const STR: Record<Lang, Record<string, string>> = {
     washbacks: 'Teruggespoeld', ducks: 'Schone duck dives',
     kick: 'Kick', tipKick: 'De kick — het verborgen juweel. Kleine beenschop, core aan, houding recht: extra boost. Kost energie, bewaar hem voor het moment.', pad: 'Gamepad verbonden', left: 'Stuur links', right: 'Stuur rechts',
     fullscreen: 'Volledig scherm', exitFullscreen: 'Volledig scherm verlaten', out: 'Energie op', outSub: 'De oceaan wint deze ronde. Rust in het kanaal, laat de stroming helpen en bewaar de kick voor het moment.', low: 'Energie laag!',
+    tipRider: 'Surfer staat! Hij rijdt de lijn af — geef ruimte, peddel het witwater in, niet de schouder op.', tipGiveWay: 'Schoon uitgeweken. Je liet het canvas vrij. +75', tipRiderHit: 'Je stond in de weg! Peddel het witwater in, race nooit de schouder op. -100', giveways: 'Schoon uitgeweken',
   },
 };
 
@@ -157,6 +166,7 @@ function freshState(): GameState {
     kickUntil: 0, kickCooldown: 0, kickUsed: false,
     channelFound: false, washbacks: 0, cleanDucks: 0,
     tip: '', tipUntil: 0, paddlePhase: 0, moving: false, particles: [],
+    rider: null, riderTimer: 6.5, giveways: 0, riderCount: 0,
   };
 }
 
@@ -190,7 +200,7 @@ export function PaddleOutGame() {
   const [steerHeld, setSteerHeld] = useState(0);
   const padPaddleLatch = useRef(false); // ignore a gamepad A/X still held from starting until released
   const [hud, setHud] = useState({ score: 0, stamina: 100, time: 0, tip: '', kickReady: true, paddleActive: false });
-  const [final, setFinal] = useState({ score: 0, time: 0, washbacks: 0, ducks: 0 });
+  const [final, setFinal] = useState({ score: 0, time: 0, washbacks: 0, ducks: 0, giveways: 0 });
   const reduced = useRef(false);
 
   const setPhaseBoth = (p: Phase) => { phaseRef.current = p; setPhase(p); };
@@ -303,7 +313,7 @@ export function PaddleOutGame() {
     const fit = () => {
       const r = parent.getBoundingClientRect();
       if (r.width < 10 || r.height < 10) return;
-      viewWRef.current = Math.max(500, Math.min(1150, Math.round(H * (r.width / r.height))));
+      viewWRef.current = Math.max(640, Math.min(1440, Math.round(H * (r.width / r.height))));
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(r.width * dpr);
       canvas.height = Math.round(r.height * dpr);
@@ -439,16 +449,49 @@ export function PaddleOutGame() {
         }
         g.waves = g.waves.filter((w) => w.y < H - BEACH_H + 70);
 
+        // A lineup surfer occasionally catches a set wave and rides down the line.
+        // Lesson: give way — paddle into the whitewater, never race the shoulder.
+        g.riderTimer -= dt;
+        if (!g.rider && g.riderTimer <= 0 && g.y > LINEUP_Y + 130) {
+          g.riderCount += 1;
+          g.rider = { x: vw * (0.14 + Math.random() * 0.16), y: 64, vx: 86 + Math.random() * 38, vy: 148 + Math.random() * 30, hit: false, scored: false, hue: g.riderCount % 4 };
+          g.tip = s.tipRider; g.tipUntil = g.time + 3.2;
+        }
+        if (g.rider) {
+          const r = g.rider;
+          r.x += r.vx * dt;
+          r.y += r.vy * dt;
+          const dist = Math.hypot(r.x - g.x, r.y - g.y);
+          if (!r.hit && dist < 44 && g.time > g.invulnUntil) {
+            r.hit = true;
+            g.washbacks += 1;
+            g.score = Math.max(0, g.score - 100);
+            g.vy = 240; g.vx = (g.x < r.x ? -1 : 1) * 90;
+            g.stamina = Math.max(0, g.stamina - 12);
+            g.invulnUntil = g.time + 1.1;
+            g.tip = s.tipRiderHit; g.tipUntil = g.time + 3.6;
+          } else if (!r.hit && !r.scored && r.y > g.y + 70) {
+            r.scored = true;
+            g.giveways += 1;
+            g.score += 75;
+            g.tip = s.tipGiveWay; g.tipUntil = g.time + 2.8;
+          }
+          if (r.y > H - BEACH_H + 30 || r.x > vw + 60) {
+            g.rider = null;
+            g.riderTimer = 8 + Math.random() * 6;
+          }
+        }
+
         if (g.stamina <= 0) {
           g.stamina = 0;
           clearAllInput(); g.moving = false;
-          setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks });
+          setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks, giveways: g.giveways });
           setPhaseBoth('out');
         } else if (g.y <= LINEUP_Y) {
           const timeBonus = Math.max(0, Math.round(600 - g.time * 8));
           g.score += 500 + timeBonus + Math.round(g.stamina * 2);
           clearAllInput(); g.moving = false;
-          setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks });
+          setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks, giveways: g.giveways });
           setPhaseBoth('won');
         }
 
@@ -462,7 +505,7 @@ export function PaddleOutGame() {
             });
           }
           if (speed > 60 && Math.random() < 0.8) g.particles.push({
-            x: g.x - Math.cos(g.heading) * 34, y: g.y - Math.sin(g.heading) * 34,
+            x: g.x - Math.cos(g.heading) * 22, y: g.y - Math.sin(g.heading) * 22,
             vx: -g.vx * 0.25, vy: -g.vy * 0.25 + 24,
             r: 3 + Math.random() * 6, life: 0, max: 0.9,
           });
@@ -527,7 +570,7 @@ export function PaddleOutGame() {
       className="fixed inset-0 z-[70] h-dvh w-full overflow-hidden bg-teal-950"
     >
         <div className="relative h-full w-full overflow-hidden">
-          <canvas ref={canvasRef} width={W} height={H} className="block h-full w-full touch-none select-none" aria-label={s.title} />
+          <canvas ref={canvasRef} width={W} height={H} className="block h-full w-full touch-none select-none [image-rendering:pixelated]" aria-label={s.title} />
 
           {lowStamina && (
             <div aria-hidden className="pointer-events-none absolute inset-0 z-10 animate-pulse shadow-[inset_0_0_70px_22px_rgba(220,38,38,0.45)]" />
@@ -619,7 +662,7 @@ export function PaddleOutGame() {
                   <p className="mt-1 max-w-md text-white/85">{phase === 'won' ? s.winSub : s.outSub}</p>
                   <p className="mt-4 text-5xl font-extrabold tabular-nums">{final.score}</p>
                   <p className="mt-1 text-sm text-white/80">
-                    {s.time} {Math.floor(final.time)}s · {s.ducks} {final.ducks} · {s.washbacks} {final.washbacks}
+                    {s.time} {Math.floor(final.time)}s · {s.ducks} {final.ducks} · {s.washbacks} {final.washbacks} · {s.giveways} {final.giveways}
                   </p>
                 </>
               ) : (
@@ -640,6 +683,13 @@ export function PaddleOutGame() {
   );
 }
 
+// ---- 16-bit pixel rendering (Luis): chunky programmatic sprites, limited palette ----
+const PX = 4; // pixel grid unit
+function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x / PX) * PX, Math.round(y / PX) * PX, Math.max(PX, Math.round(w / PX) * PX), Math.max(PX, Math.round(h / PX) * PX));
+}
+
 function draw(
   canvas: HTMLCanvasElement | null, g: GameState,
   s: Record<string, string>, phase: Phase, reduced: boolean, t: number, W: number,
@@ -647,180 +697,187 @@ function draw(
   const ctx = canvas?.getContext('2d');
   if (!canvas || !ctx) return;
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  ctx.imageSmoothingEnabled = false;
 
-  // Ocean: deep at lineup (top), turquoise inside (bottom)
-  const ocean = ctx.createLinearGradient(0, 0, W * 0.35, H - BEACH_H);
-  ocean.addColorStop(0, '#083344');
-  ocean.addColorStop(0.32, '#0e7490');
-  ocean.addColorStop(0.62, '#0891b2');
-  ocean.addColorStop(0.85, '#22d3ee');
-  ocean.addColorStop(1, '#a5f3fc');
-  ctx.fillStyle = ocean;
-  ctx.fillRect(0, 0, W, H);
-  // Depth patches + sun caustic streaks (deterministic, cheap)
-  for (let i = 0; i < 26; i++) {
-    const px = ((i * 173) % 100) / 100 * W;
-    const py = ((i * 271) % 100) / 100 * (H - BEACH_H);
-    const pr = 60 + (i % 5) * 34;
-    const rg = ctx.createRadialGradient(px, py, 0, px, py, pr);
-    rg.addColorStop(0, i % 3 ? 'rgba(255,255,255,0.07)' : 'rgba(8,47,73,0.13)');
-    rg.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = rg;
-    ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+  // Ocean: stepped 16-bit depth bands, deep navy at lineup -> pale turquoise inside
+  const bands = ['#062a4a', '#073b63', '#075985', '#0369a1', '#0284c7', '#0891b2', '#06b6d4', '#22d3ee', '#67e8f9', '#a5f3fc'];
+  const oceanH = H - BEACH_H;
+  bands.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(0, Math.floor((oceanH / bands.length) * i), W, Math.ceil(oceanH / bands.length) + 1);
+  });
+  // Dithered sparkle pixels (deterministic checker sparkle, animated)
+  for (let i = 0; i < 220; i++) {
+    const sx = ((i * 173) % 100) / 100 * W;
+    const sy = ((i * 271 + (reduced ? 0 : Math.floor(t * 2) * 37)) % 100) / 100 * oceanH;
+    if ((i + Math.floor(t * 2)) % 3 === 0 && !reduced) continue;
+    px(ctx, sx, sy, PX, PX, i % 4 ? 'rgba(255,255,255,0.35)' : 'rgba(4,47,76,0.35)');
   }
+  // Pixel current dashes drifting shoreward
   if (!reduced) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 14; i++) {
-      const yy = ((i * 97 + t * 22) % (H - BEACH_H));
-      const xx = ((i * 211) % 100) / 100 * W;
-      ctx.beginPath(); ctx.moveTo(xx, yy); ctx.quadraticCurveTo(xx + 34, yy + 7, xx + 72, yy); ctx.stroke();
+    for (let i = 0; i < 36; i++) {
+      const cx = ((i * 211) % 100) / 100 * W;
+      const cy = ((i * 97 + t * 26) % oceanH);
+      px(ctx, cx, cy, 20, PX, 'rgba(255,255,255,0.16)');
+      px(ctx, cx + 8, cy + PX, 12, PX, 'rgba(255,255,255,0.10)');
     }
   }
 
-  // Peak zone (left) + channel lane (right, calm mint)
-  const peakGrad = ctx.createLinearGradient(0, 0, W * PEAK_X, 0);
-  peakGrad.addColorStop(0, 'rgba(190,24,93,0.20)');
-  peakGrad.addColorStop(1, 'rgba(236,72,153,0.02)');
-  ctx.fillStyle = peakGrad;
-  ctx.fillRect(0, 0, W * PEAK_X, H - BEACH_H);
-  const chanGrad = ctx.createLinearGradient(W * CHANNEL_X, 0, W, 0);
-  chanGrad.addColorStop(0, 'rgba(167,243,208,0.10)');
-  chanGrad.addColorStop(1, 'rgba(110,231,183,0.42)');
-  ctx.fillStyle = chanGrad;
-  ctx.fillRect(W * CHANNEL_X, 0, W * (1 - CHANNEL_X), H - BEACH_H);
-  // Channel current streaks flowing up/out
-  if (!reduced) {
-    ctx.strokeStyle = 'rgba(236,253,245,0.45)';
-    ctx.lineWidth = 3; ctx.lineCap = 'round';
-    for (let i = 0; i < 9; i++) {
-      const cx = W * (CHANNEL_X + 0.05 + (i % 3) * 0.09);
-      const cy = H - BEACH_H - ((i * 137 + t * 95) % (H - BEACH_H - 80));
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 5, cy - 42); ctx.stroke();
+  // Peak zone tint (left) + channel lane (right, calm mint) with pixel edge
+  ctx.fillStyle = 'rgba(190,24,93,0.16)';
+  ctx.fillRect(0, 0, W * PEAK_X, oceanH);
+  ctx.fillStyle = 'rgba(110,231,183,0.30)';
+  ctx.fillRect(W * CHANNEL_X, 0, W * (1 - CHANNEL_X), oceanH);
+  for (let y = 0; y < oceanH; y += 16) {
+    px(ctx, W * CHANNEL_X - 4, y + ((y / 16) % 2) * 8, PX, 8, 'rgba(167,243,208,0.8)');
+  }
+  // Channel current: pixel arrows flowing up/out
+  const drift = reduced ? 0 : (t * 90) % 120;
+  for (let y = oceanH - 30 - drift; y > 70; y -= 120) {
+    for (const ax of [W * 0.76, W * 0.86, W * 0.95]) {
+      px(ctx, ax, y, PX, 16, 'rgba(6,95,70,0.55)');
+      px(ctx, ax - 4, y + 4, PX, 8, 'rgba(6,95,70,0.55)');
+      px(ctx, ax + 4, y + 4, PX, 8, 'rgba(6,95,70,0.55)');
     }
   }
 
-  // Current arrows in channel pointing UP/out
-  ctx.fillStyle = 'rgba(6,95,70,0.5)';
-  ctx.font = 'bold 22px system-ui';
-  const drift = reduced ? 0 : (t * 34) % 110;
-  for (let y = H - BEACH_H - 40 - drift; y > 60; y -= 110) {
-    ctx.fillText('⌃⌃', W * 0.79, y);
-  }
-
-  // Lineup zone (top)
-  ctx.fillStyle = 'rgba(251,191,36,0.25)';
+  // Lineup zone (top) with dashed pixel boundary
+  ctx.fillStyle = 'rgba(251,191,36,0.22)';
   ctx.fillRect(0, 0, W, LINEUP_Y);
-  ctx.strokeStyle = 'rgba(251,191,36,0.9)';
-  ctx.setLineDash([8, 8]);
-  ctx.beginPath(); ctx.moveTo(0, LINEUP_Y); ctx.lineTo(W, LINEUP_Y); ctx.stroke();
-  ctx.setLineDash([]);
+  for (let x = 0; x < W; x += 24) px(ctx, x, LINEUP_Y - 2, 14, PX, 'rgba(251,191,36,0.95)');
 
-  // Beach (bottom)
-  const sand = ctx.createLinearGradient(0, H - BEACH_H, 0, H);
-  sand.addColorStop(0, '#fff7d6');
-  sand.addColorStop(0.35, '#fde68a');
-  sand.addColorStop(1, '#f59e0b');
-  ctx.fillStyle = sand;
-  ctx.fillRect(0, H - BEACH_H, W, BEACH_H);
-  // Wet-sand sheen + speckles + footprints
-  ctx.fillStyle = 'rgba(217,119,6,0.20)';
-  ctx.fillRect(0, H - BEACH_H, W, 26);
-  for (let i = 0; i < 130; i++) {
-    ctx.fillStyle = i % 4 ? 'rgba(180,83,9,0.28)' : 'rgba(255,255,255,0.55)';
-    ctx.fillRect(((i * 167) % 100) / 100 * W, H - BEACH_H + 8 + ((i * 89) % (BEACH_H - 16)), 2.4, 2.4);
+  // Beach: stepped sand bands + pixel speckles + footprints
+  const sandBands = ['#fef3c7', '#fde68a', '#fcd34d', '#fbbf24', '#f59e0b'];
+  sandBands.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(0, H - BEACH_H + Math.floor((BEACH_H / sandBands.length) * i), W, Math.ceil(BEACH_H / sandBands.length) + 1);
+  });
+  for (let i = 0; i < 160; i++) {
+    px(ctx, ((i * 167) % 100) / 100 * W, H - BEACH_H + 8 + ((i * 89) % (BEACH_H - 16)), PX, PX, i % 4 ? 'rgba(180,83,9,0.4)' : 'rgba(255,255,255,0.6)');
   }
-  ctx.fillStyle = 'rgba(146,64,14,0.30)';
   for (let i = 0; i < 7; i++) {
-    ctx.beginPath();
-    ctx.ellipse(W * 0.5 + (i % 2 ? 13 : -13), H - 18 - i * 13, 6, 9, 0.3, 0, Math.PI * 2);
-    ctx.fill();
+    px(ctx, W * 0.5 + (i % 2 ? 10 : -14), H - 22 - i * 13, 8, 10, 'rgba(146,64,14,0.35)');
   }
-  // Animated foam edge (scalloped)
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  const foam = reduced ? 0 : Math.sin(t * 1.6) * 6;
-  for (let x = -20; x < W + 20; x += 34) {
-    ctx.beginPath();
-    ctx.ellipse(x, H - BEACH_H - 2 + foam + (reduced ? 0 : Math.sin(t * 2.2 + x * 0.04) * 3), 24, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
+  // Animated pixel foam edge (stepped scallops)
+  const foam = reduced ? 0 : Math.round(Math.sin(t * 1.6) * 1.5) * PX;
+  for (let x = -16; x < W + 16; x += 16) {
+    const step = reduced ? 0 : Math.round(Math.sin(t * 2.2 + x * 0.04)) * PX;
+    px(ctx, x, H - BEACH_H - 6 + foam + step, 16, 8, 'rgba(255,255,255,0.95)');
+    px(ctx, x + 4, H - BEACH_H + 2 + foam + step, 8, PX, 'rgba(255,255,255,0.7)');
   }
 
-  // Labels
-  ctx.font = '800 16px system-ui';
-  ctx.fillStyle = 'rgba(131,24,67,0.8)';
-  ctx.fillText(s.peak, 18, 150);
-  ctx.fillStyle = 'rgba(6,95,70,0.85)';
-  ctx.fillText(s.channel, W - 118, 150);
-  ctx.fillStyle = 'rgba(146,64,14,0.95)';
-  ctx.fillText(s.lineup, 18, 34);
+  // Labels, pixel-monospace with hard shadow
+  ctx.font = '800 16px ui-monospace, monospace';
+  const label = (txt: string, x: number, y: number, c: string) => {
+    ctx.fillStyle = 'rgba(4,47,76,0.65)'; ctx.fillText(txt, x + 2, y + 2);
+    ctx.fillStyle = c; ctx.fillText(txt, x, y);
+  };
+  label(s.peak, 18, 150, '#fda4af');
+  label(s.channel, W - 118, 150, '#6ee7b7');
+  label(s.lineup, 18, 34, '#fde68a');
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(146,64,14,0.8)';
-  ctx.fillText(s.beach, W / 2, H - 42);
+  label(s.beach, W / 2, H - 42, '#92400e');
   ctx.textAlign = 'left';
 
-  // Waves: glassy face, curling lip, textured whitewater rolling DOWN
+  // Waves: stepped glassy face bands + chunky pixel whitewater rolling DOWN
   for (const w of g.waves) {
-    // Wave face (translucent teal wall above the foam, tallest at peak)
-    const face = ctx.createLinearGradient(0, w.y - 74, 0, w.y + 8);
-    face.addColorStop(0, 'rgba(8,145,178,0)');
-    face.addColorStop(0.75, 'rgba(14,116,144,0.34)');
-    face.addColorStop(1, 'rgba(165,243,252,0.55)');
-    ctx.fillStyle = face;
-    ctx.beginPath();
-    ctx.moveTo(0, w.y - 70);
-    ctx.lineTo(W * PEAK_X, w.y - 70);
-    ctx.lineTo(W * CHANNEL_X, w.y - 26);
-    ctx.lineTo(W, w.y - 14);
-    ctx.lineTo(W, w.y + 10);
-    ctx.lineTo(0, w.y + 10);
-    ctx.closePath(); ctx.fill();
-    // Whitewater foam texture
-    for (let x = 0; x < W; x += 13) {
+    const faceBands = ['rgba(3,105,161,0.0)', 'rgba(3,105,161,0.22)', 'rgba(8,145,178,0.34)', 'rgba(103,232,249,0.5)'];
+    faceBands.forEach((c, i) => {
+      ctx.fillStyle = c;
+      const inset = i * W * 0.05;
+      ctx.fillRect(0, w.y - 72 + i * 18, W * CHANNEL_X - inset + W * 0.2, 18);
+    });
+    for (let x = 0; x < W; x += 12) {
       const frac = x / W;
       const strength = frac < PEAK_X ? 1 : frac > CHANNEL_X ? 0.15 : 0.55;
-      const wobble = reduced ? 0 : Math.sin(t * 4.4 + x * 0.055) * 6;
-      const thick = 14 + strength * 40;
-      ctx.fillStyle = `rgba(255,255,255,${0.22 + strength * 0.68})`;
-      ctx.beginPath();
-      ctx.ellipse(x + 7, w.y + wobble, 10 + strength * 8, thick / 2, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const wobble = reduced ? 0 : Math.round(Math.sin(t * 4.4 + x * 0.055)) * PX;
+      const thick = Math.round((12 + strength * 38) / PX) * PX;
+      px(ctx, x, w.y - thick / 2 + wobble, 12, thick, `rgba(255,255,255,${0.25 + strength * 0.7})`);
       if (strength > 0.5) {
-        ctx.fillStyle = 'rgba(207,250,254,0.75)';
-        ctx.beginPath();
-        ctx.arc(x + 4, w.y - thick / 3 + wobble, 3.6, 0, Math.PI * 2);
-        ctx.arc(x + 11, w.y + thick / 4 + wobble, 2.8, 0, Math.PI * 2);
-        ctx.fill();
+        px(ctx, x + 2, w.y - thick / 2 - 6 + wobble, 6, 6, 'rgba(207,250,254,0.9)');
+        px(ctx, x + 6, w.y + thick / 4 + wobble, PX, PX, 'rgba(8,145,178,0.5)');
       }
     }
-    // Curling lip line over the peak + spray glow
-    ctx.save();
-    ctx.shadowColor = 'rgba(255,255,255,0.95)';
-    ctx.shadowBlur = reduced ? 0 : 13;
-    ctx.strokeStyle = 'rgba(255,255,255,0.98)';
-    ctx.lineWidth = 5.5; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-4, w.y - 20);
-    ctx.quadraticCurveTo(W * PEAK_X * 0.55, w.y - 34, W * PEAK_X, w.y - 18);
-    ctx.stroke();
-    ctx.restore();
+    // Curling lip: stepped white pixel line over the peak
+    for (let x = 0; x < W * PEAK_X; x += 12) {
+      const lipY = w.y - 22 - Math.round(Math.sin((x / (W * PEAK_X)) * Math.PI) * 3) * PX;
+      px(ctx, x, lipY, 12, 6, 'rgba(255,255,255,0.98)');
+    }
   }
 
-  // Spray / wake particles
+  // Spray / wake particles as pixels
   for (const pt of g.particles) {
     const a = Math.max(0, 1 - pt.life / pt.max);
-    ctx.fillStyle = `rgba(255,255,255,${a * 0.85})`;
-    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (1 + pt.life), 0, Math.PI * 2); ctx.fill();
+    px(ctx, pt.x, pt.y, pt.r * 1.4, pt.r * 1.4, `rgba(255,255,255,${a * 0.85})`);
   }
 
-  // Waiting surfers in lineup (facing down toward beach/peak)
-  for (const [lx, ly] of [[W * 0.2, 66], [W * 0.46, 50], [W * 0.72, 72], [W * 0.9, 54]] as const) {
-    drawSurfer(ctx, lx, ly, Math.PI / 2, 0.8, false, false, t, reduced, false, true);
-  }
+  // Real lineup: crowd sitting at the peak (bobbing), a couple wider on the shoulder/channel edge
+  const crowd: Array<[number, number, number]> = [
+    [0.07, 62, 0], [0.14, 44, 1], [0.2, 70, 2], [0.27, 48, 3], [0.33, 66, 1], [0.4, 46, 0],
+    [0.52, 58, 2], [0.63, 44, 3], [0.8, 60, 1], [0.92, 48, 0],
+  ];
+  crowd.forEach(([fx, ly, hue], i) => {
+    const bob = reduced ? 0 : Math.round(Math.sin(t * 1.8 + i * 1.3)) * 2;
+    drawSittingSurfer(ctx, W * fx, ly + bob, hue);
+  });
+
+  // Rider coming down the line (standing, spray trail)
+  if (g.rider) drawRider(ctx, g.rider.x, g.rider.y, g.rider.hue, t, reduced);
 
   const ducking = phase === 'playing' && g.time < g.duckUntil;
   const kicking = phase === 'playing' && g.time < g.kickUntil;
-  const bob = reduced ? 0 : Math.sin(t * 2.4) * 3;
-  drawSurfer(ctx, g.x, g.y + bob, g.heading, 1.25, ducking, kicking, g.paddlePhase, reduced, true, phase === 'playing' && g.moving);
+  const bob = reduced ? 0 : Math.round(Math.sin(t * 2.4)) * 2;
+  // Player scaled DOWN for a bigger scene (Luis)
+  drawSurfer(ctx, g.x, g.y + bob, g.heading, 0.72, ducking, kicking, g.paddlePhase, reduced, true, phase === 'playing' && g.moving);
+}
+
+const BOARD_COLORS = ['#f8fafc', '#fde047', '#38bdf8', '#fb7185'];
+const SKIN = '#b45309';
+const HAIR = '#1f2937';
+
+function drawSittingSurfer(ctx: CanvasRenderingContext2D, x: number, y: number, hue: number) {
+  // Sitting on board, facing the beach (down): board vertical, torso up, legs dangling
+  px(ctx, x - 14, y + 10, 28, 6, 'rgba(4,47,76,0.35)'); // shadow
+  px(ctx, x - 5, y - 16, 10, 40, BOARD_COLORS[hue % 4]); // board
+  px(ctx, x - 2, y - 20, 5, 6, BOARD_COLORS[hue % 4]); // nose
+  px(ctx, x - 1, y - 14, 2, 34, 'rgba(100,116,139,0.8)'); // stringer
+  px(ctx, x - 6, y - 6, 12, 14, hue % 2 ? '#0f766e' : '#7c3aed'); // torso
+  px(ctx, x - 11, y - 4, 5, 12, SKIN); // arms resting on board
+  px(ctx, x + 6, y - 4, 5, 12, SKIN);
+  px(ctx, x - 10, y + 6, 5, 12, SKIN); // dangling legs
+  px(ctx, x + 5, y + 6, 5, 12, SKIN);
+  px(ctx, x - 5, y - 16, 10, 10, SKIN); // head
+  px(ctx, x - 5, y - 18, 10, 5, HAIR); // hair
+}
+
+function drawRider(ctx: CanvasRenderingContext2D, x: number, y: number, hue: number, t: number, reduced: boolean) {
+  // Standing rider travelling down-right along the wave face
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(0.62); // board angled down the line
+  // spray trail
+  if (!reduced) {
+    for (let i = 0; i < 5; i++) {
+      px(ctx, -26 - i * 9, 6 + (i % 2) * 6, 7, 7, `rgba(255,255,255,${0.85 - i * 0.15})`);
+    }
+  }
+  px(ctx, -24, 8, 52, 6, 'rgba(4,47,76,0.35)');
+  px(ctx, -26, 2, 54, 8, BOARD_COLORS[hue % 4]); // board
+  px(ctx, 22, 3, 8, 6, '#a855f7'); // nose accent
+  px(ctx, -14, -14, 7, 16, SKIN); // back leg bent
+  px(ctx, 4, -16, 7, 18, SKIN); // front leg
+  px(ctx, -10, -30, 16, 16, hue % 2 ? '#db2777' : '#0369a1'); // torso
+  px(ctx, -24, -34, 14, 6, SKIN); // trailing arm
+  px(ctx, 8, -38, 14, 6, SKIN); // leading arm up
+  px(ctx, -4, -42, 11, 11, SKIN); // head
+  px(ctx, -4, -44, 11, 5, HAIR);
+  ctx.restore();
+  // Warning chevrons above rider so the player reads the danger
+  const blink = reduced || Math.floor(t * 3) % 2 === 0;
+  if (blink) {
+    px(ctx, x - 3, y - 66, 6, 10, '#fbbf24');
+    px(ctx, x - 3, y - 52, 6, 6, '#fbbf24');
+  }
 }
 
 function drawSurfer(
@@ -833,60 +890,31 @@ function drawSurfer(
   ctx.scale(scale, scale);
   if (ducking) ctx.globalAlpha = 0.55;
   const sink = ducking ? 6 : 0;
-  // Kick wake
   if (kicking && !reduced) {
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    for (const [wx, wy, r] of [[-38, -8, 7], [-46, 4, 9], [-36, 12, 6]] as const) {
-      ctx.beginPath(); ctx.arc(wx, wy, r, 0, Math.PI * 2); ctx.fill();
+    for (const [wx, wy] of [[-42, -10], [-52, 2], [-40, 12]] as const) {
+      px(ctx, wx, wy, 9, 9, 'rgba(255,255,255,0.75)');
     }
   }
-  // Soft shadow on the water
-  ctx.fillStyle = 'rgba(8,47,73,0.30)';
-  ctx.beginPath(); ctx.ellipse(3, sink + 7, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
-  // Board with gradient + stringer stripe
-  const boardGrad = ctx.createLinearGradient(-32, 0, 32, 0);
-  if (player) { boardGrad.addColorStop(0, '#db2777'); boardGrad.addColorStop(0.6, '#ec4899'); boardGrad.addColorStop(1, '#f9a8d4'); }
-  else { boardGrad.addColorStop(0, '#cbd5e1'); boardGrad.addColorStop(1, '#ffffff'); }
-  ctx.fillStyle = boardGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, sink, 32, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = player ? '#a855f7' : '#94a3b8';
-  ctx.beginPath();
-  ctx.ellipse(25, sink, 9, 5.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = player ? 'rgba(255,255,255,0.85)' : 'rgba(100,116,139,0.7)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(-28, sink); ctx.lineTo(30, sink); ctx.stroke();
-  // Legs trailing; kick = flutter + straightened posture
-  ctx.strokeStyle = '#b45309';
-  ctx.lineWidth = 5;
-  ctx.lineCap = 'round';
-  const flutter = kicking && !reduced ? Math.sin(phase * 3.2) * 8 : 0;
-  ctx.beginPath(); ctx.moveTo(-14, -3 + sink); ctx.lineTo(-30, -6 + flutter + sink); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-14, 3 + sink); ctx.lineTo(-30, 6 - flutter + sink); ctx.stroke();
-  // Body prone; kick straightens core/posture (straighter, chest up)
-  ctx.strokeStyle = '#0f766e';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.moveTo(-16, sink);
-  if (kicking) ctx.lineTo(14, sink);
-  else ctx.quadraticCurveTo(0, -3 + sink, 14, sink);
-  ctx.stroke();
-  // Both paddle arms alternating — every movement paddles
-  const arm = paddling && !reduced ? Math.sin(phase) * 10 : 0; // arms rest unless actively paddling
-  ctx.strokeStyle = '#b45309';
-  ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(8, -4 + sink); ctx.lineTo(14 + arm, -13 + sink); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(8, 4 + sink); ctx.lineTo(14 - arm, 13 + sink); ctx.stroke();
-  // Head (up a touch when kicking)
-  ctx.fillStyle = '#b45309';
-  ctx.beginPath();
-  ctx.arc(20, sink - (kicking ? 2 : 0), 6.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#1f2937';
-  ctx.beginPath();
-  ctx.arc(18.5, sink - 2 - (kicking ? 2 : 0), 5.5, Math.PI * 0.6, Math.PI * 1.7);
-  ctx.fill();
+  px(ctx, -30, sink + 8, 66, 8, 'rgba(4,47,76,0.35)'); // shadow
+  // Pixel board: stepped nose/tail, stringer, accent
+  px(ctx, -32, sink - 6, 58, 12, player ? '#ec4899' : '#f8fafc');
+  px(ctx, 26, sink - 4, 10, 8, player ? '#f9a8d4' : '#e2e8f0');
+  px(ctx, 34, sink - 2, 6, 5, player ? '#a855f7' : '#94a3b8');
+  px(ctx, -36, sink - 4, 6, 8, player ? '#db2777' : '#cbd5e1');
+  px(ctx, -30, sink - 1, 62, 3, player ? 'rgba(255,255,255,0.9)' : 'rgba(100,116,139,0.8)');
+  // Legs trailing; kick = flutter
+  const flutter = kicking && !reduced ? Math.round(Math.sin(phase * 3.2)) * 6 : 0;
+  px(ctx, -34, -8 + flutter + sink, 20, 6, SKIN);
+  px(ctx, -34, 3 - flutter + sink, 20, 6, SKIN);
+  // Body prone; kick straightens posture (chest up a pixel step)
+  px(ctx, -18, -6 + sink - (kicking ? 2 : 0), 34, 12, '#0f766e');
+  px(ctx, 12, -5 + sink - (kicking ? 3 : 0), 8, 10, '#14b8a6');
+  // Paddle arms alternating in pixel steps — rest unless actively paddling
+  const arm = paddling && !reduced ? Math.round(Math.sin(phase)) * 8 : 0;
+  px(ctx, 4 + arm, -16 + sink, 16, 6, SKIN);
+  px(ctx, 4 - arm, 11 + sink, 16, 6, SKIN);
+  // Head + hair
+  px(ctx, 18, -6 + sink - (kicking ? 2 : 0), 12, 12, SKIN);
+  px(ctx, 17, -8 + sink - (kicking ? 2 : 0), 10, 6, HAIR);
   ctx.restore();
 }
