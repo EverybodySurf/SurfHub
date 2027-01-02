@@ -8,7 +8,7 @@
  * every move is paddling; the kick is a stamina-costing boost.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Footprints, Gamepad2, Play, RotateCcw, Trophy, Waves } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Footprints, Gamepad2, Maximize2, Minimize2, Play, RotateCcw, Trophy, Waves } from 'lucide-react';
 import { useLanguage, type Lang } from '@/lib/i18n';
 
 const W = 720;
@@ -20,7 +20,7 @@ const CHANNEL_X = 0.62; // right of this fraction: calm channel
 const KICK_COST = 12;
 const KICK_COOLDOWN = 2.5;
 
-type Phase = 'ready' | 'playing' | 'won';
+type Phase = 'ready' | 'playing' | 'won' | 'out';
 interface Wave { y: number; speed: number; hit: boolean }
 interface GameState {
   x: number; y: number; vx: number; vy: number; heading: number;
@@ -47,6 +47,7 @@ const STR: Record<Lang, Record<string, string>> = {
     win: 'You made the lineup!', winSub: 'Closest to the peak has priority — and now you know the way out.',
     washbacks: 'Wash-backs', ducks: 'Clean duck dives',
     kick: 'Kick', tipKick: 'The kick — surfing\'s hidden gem. A little leg kick, core engaged, posture straight: free boost. It costs energy, so save it for when it counts.', pad: 'Controller connected', left: 'Steer left', right: 'Steer right',
+    fullscreen: 'Fullscreen', exitFullscreen: 'Exit fullscreen', out: 'Out of stamina', outSub: 'The ocean wins this round. Rest in the channel, let the current help, and save the kick for when it counts.', low: 'Low stamina!',
   },
   fr: {
     title: 'Paddle Out', level: 'Niveau 1 · Point break',
@@ -62,6 +63,7 @@ const STR: Record<Lang, Record<string, string>> = {
     win: 'Tu es au lineup !', winSub: 'Le plus près du pic a priorité — et tu connais la sortie.',
     washbacks: 'Retours mousse', ducks: 'Canards propres',
     kick: 'Pied', tipKick: 'Le coup de pied — le secret caché. Petit coup de jambes, gainage, posture droite : boost gratuit. Il coûte de l\'énergie, garde-le pour le bon moment.', pad: 'Manette connectée', left: 'Tourner à gauche', right: 'Tourner à droite',
+    fullscreen: 'Plein écran', exitFullscreen: 'Quitter le plein écran', out: 'Plus d\'énergie', outSub: 'L\'océan gagne cette manche. Repose-toi dans le chenal, laisse le courant aider, et garde le coup de pied pour le bon moment.', low: 'Énergie basse !',
   },
   es: {
     title: 'Paddle Out', level: 'Nivel 1 · Point break',
@@ -77,6 +79,7 @@ const STR: Record<Lang, Record<string, string>> = {
     win: '¡Llegaste al lineup!', winSub: 'El más cerca del pico tiene prioridad — y ya conoces la salida.',
     washbacks: 'Lavadas', ducks: 'Patos limpios',
     kick: 'Patada', tipKick: 'La patada — la joya escondida. Pequeña patada, core activo, postura recta: impulso extra. Cuesta energía, guárdala para cuando cuenta.', pad: 'Mando conectado', left: 'Girar a la izquierda', right: 'Girar a la derecha',
+    fullscreen: 'Pantalla completa', exitFullscreen: 'Salir de pantalla completa', out: 'Sin energía', outSub: 'El océano gana esta ronda. Descansa en el canal, deja que la corriente ayude y guarda la patada para cuando cuenta.', low: '¡Energía baja!',
   },
   pt: {
     title: 'Paddle Out', level: 'Nível 1 · Point break',
@@ -92,6 +95,7 @@ const STR: Record<Lang, Record<string, string>> = {
     win: 'Chegaste ao lineup!', winSub: 'O mais perto do pico tem prioridade — e já conheces a saída.',
     washbacks: 'Lavagens', ducks: 'Mergulhos limpos',
     kick: 'Pontapé', tipKick: 'O pontapé — a joia escondida. Pequeno pontapé, core ativo, postura direita: impulso extra. Custa energia, guarda para quando conta.', pad: 'Comando ligado', left: 'Virar à esquerda', right: 'Virar à direita',
+    fullscreen: 'Ecrã inteiro', exitFullscreen: 'Sair do ecrã inteiro', out: 'Sem energia', outSub: 'O oceano ganha esta ronda. Descansa no canal, deixa a corrente ajudar e guarda o pontapé para quando conta.', low: 'Energia baixa!',
   },
   de: {
     title: 'Paddle Out', level: 'Level 1 · Point Break',
@@ -107,6 +111,7 @@ const STR: Record<Lang, Record<string, string>> = {
     win: 'Du bist im Lineup!', winSub: 'Am nächsten zum Peak hat Vorfahrt — und du kennst den Weg raus.',
     washbacks: 'Zurückgespült', ducks: 'Saubere Duck Dives',
     kick: 'Kick', tipKick: 'Der Kick — das versteckte Juwel. Kleiner Beinkick, Core an, Haltung gerade: Extra-Schub. Kostet Kraft, spar ihn für den Moment.', pad: 'Gamepad verbunden', left: 'Links steuern', right: 'Rechts steuern',
+    fullscreen: 'Vollbild', exitFullscreen: 'Vollbild beenden', out: 'Kraft leer', outSub: 'Der Ozean gewinnt diese Runde. Ruh dich im Kanal aus, lass die Strömung helfen und spar den Kick für den Moment.', low: 'Kraft niedrig!',
   },
   it: {
     title: 'Paddle Out', level: 'Livello 1 · Point break',
@@ -122,6 +127,7 @@ const STR: Record<Lang, Record<string, string>> = {
     win: 'Sei in lineup!', winSub: 'Chi è più vicino al picco ha priorità — e ora conosci l\'uscita.',
     washbacks: 'Risciacqui', ducks: 'Anatre pulite',
     kick: 'Calcio', tipKick: 'Il calcio — la gemma nascosta. Piccolo calcio, core attivo, postura dritta: spinta extra. Costa energia, conservalo per quando conta.', pad: 'Controller connesso', left: 'Sterza a sinistra', right: 'Sterza a destra',
+    fullscreen: 'Schermo intero', exitFullscreen: 'Esci da schermo intero', out: 'Energia finita', outSub: 'L\'oceano vince questo round. Riposa nel canale, lascia che la corrente aiuti e conserva il calcio per quando conta.', low: 'Energia bassa!',
   },
   nl: {
     title: 'Paddle Out', level: 'Level 1 · Point break',
@@ -137,6 +143,7 @@ const STR: Record<Lang, Record<string, string>> = {
     win: 'Je bent in de lineup!', winSub: 'Dichtst bij de peak heeft voorrang — en jij kent de weg naar buiten.',
     washbacks: 'Teruggespoeld', ducks: 'Schone duck dives',
     kick: 'Kick', tipKick: 'De kick — het verborgen juweel. Kleine beenschop, core aan, houding recht: extra boost. Kost energie, bewaar hem voor het moment.', pad: 'Gamepad verbonden', left: 'Stuur links', right: 'Stuur rechts',
+    fullscreen: 'Volledig scherm', exitFullscreen: 'Volledig scherm verlaten', out: 'Energie op', outSub: 'De oceaan wint deze ronde. Rust in het kanaal, laat de stroming helpen en bewaar de kick voor het moment.', low: 'Energie laag!',
   },
 };
 
@@ -163,6 +170,11 @@ export function PaddleOutGame() {
   const { lang } = useLanguage();
   const s = STR[lang] ?? STR.en;
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const paddlePointers = useRef(new Set<number>());
+  const steerPointers = useRef(new Map<number, number>());
+  const [isFs, setIsFs] = useState(false);
+  const [pseudoFs, setPseudoFs] = useState(false);
   const stateRef = useRef<GameState>(freshState());
   // desired direction vector (keyboard/touch/gamepad merged each frame)
   const inputRef = useRef({ dx: 0, dy: 0, paddle: false, steer: 0 });
@@ -177,6 +189,21 @@ export function PaddleOutGame() {
   const reduced = useRef(false);
 
   const setPhaseBoth = (p: Phase) => { phaseRef.current = p; setPhase(p); };
+  const fullscreenActive = isFs || pseudoFs;
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      if (pseudoFs) { setPseudoFs(false); return; }
+      const el = containerRef.current;
+      if (el?.requestFullscreen) await el.requestFullscreen();
+      else setPseudoFs(true); // iPad Safari fallback: maximized fixed layout
+    } catch { setPseudoFs(true); }
+  }, [pseudoFs]);
+  useEffect(() => {
+    const onFs = () => setIsFs(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
   const start = useCallback(() => { stateRef.current = freshState(); setPhaseBoth('playing'); }, []);
 
   const duck = useCallback(() => {
@@ -212,6 +239,7 @@ export function PaddleOutGame() {
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       if (k === ' ') { duck(); return; }
       if (k === 'shift' || k === 'k') { kick(); return; }
+      if (k === 'escape') setPseudoFs(false);
       if (k === 'enter' && phaseRef.current !== 'playing') { start(); return; }
       keysRef.current.add(k);
     };
@@ -314,7 +342,7 @@ export function PaddleOutGame() {
           }
         }
         if (!wantsMove && !inPeak) g.stamina = Math.min(100, g.stamina + dt * 3);
-        if (g.stamina <= 12 && g.time > g.tipUntil) { g.tip = s.tipRest; g.tipUntil = g.time + 3; }
+        if (g.stamina <= 25 && g.time > g.tipUntil) { g.tip = s.tipRest; g.tipUntil = g.time + 3; }
 
         g.vx *= Math.pow(0.32, dt);
         g.vy *= Math.pow(0.32, dt);
@@ -352,7 +380,11 @@ export function PaddleOutGame() {
         }
         g.waves = g.waves.filter((w) => w.y < H - BEACH_H + 70);
 
-        if (g.y <= LINEUP_Y) {
+        if (g.stamina <= 0) {
+          g.stamina = 0;
+          setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks });
+          setPhaseBoth('out');
+        } else if (g.y <= LINEUP_Y) {
           const timeBonus = Math.max(0, Math.round(600 - g.time * 8));
           g.score += 500 + timeBonus + Math.round(g.stamina * 2);
           setFinal({ score: g.score, time: g.time, washbacks: g.washbacks, ducks: g.cleanDucks });
@@ -376,21 +408,25 @@ export function PaddleOutGame() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
 
+  const syncTouch = () => {
+    touchRef.current.paddle = paddlePointers.current.size > 0 || steerPointers.current.size > 0;
+    const dirs = Array.from(steerPointers.current.values());
+    touchRef.current.steer = dirs.length ? dirs[dirs.length - 1] : 0;
+  };
   const holdPaddle = {
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); touchRef.current.paddle = true; },
-    onPointerUp: () => { touchRef.current.paddle = false; },
-    onPointerLeave: () => { touchRef.current.paddle = false; },
-    onPointerCancel: () => { touchRef.current.paddle = false; },
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); paddlePointers.current.add(e.pointerId); syncTouch(); },
+    onPointerUp: (e: React.PointerEvent) => { paddlePointers.current.delete(e.pointerId); syncTouch(); },
+    onPointerCancel: (e: React.PointerEvent) => { paddlePointers.current.delete(e.pointerId); syncTouch(); },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
   const holdSteer = (dir: number) => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); touchRef.current.steer = dir; touchRef.current.paddle = true; },
-    onPointerUp: () => { touchRef.current.steer = 0; touchRef.current.paddle = false; },
-    onPointerLeave: () => { touchRef.current.steer = 0; touchRef.current.paddle = false; },
-    onPointerCancel: () => { touchRef.current.steer = 0; touchRef.current.paddle = false; },
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); steerPointers.current.set(e.pointerId, dir); syncTouch(); },
+    onPointerUp: (e: React.PointerEvent) => { steerPointers.current.delete(e.pointerId); syncTouch(); },
+    onPointerCancel: (e: React.PointerEvent) => { steerPointers.current.delete(e.pointerId); syncTouch(); },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
-  const btn = 'flex items-center justify-center rounded-2xl shadow backdrop-blur transition active:scale-95 touch-none select-none';
+  const glass = 'flex items-center justify-center rounded-full border border-white/50 bg-white/25 text-teal-950 shadow-lg backdrop-blur-md transition active:scale-95 active:bg-white/45 touch-none select-none';
+  const lowStamina = phase === 'playing' && hud.stamina <= 25;
 
   return (
     <main className="mx-auto max-w-2xl px-4 pb-16 pt-24">
@@ -400,65 +436,124 @@ export function PaddleOutGame() {
       <h1 className="mt-1 text-4xl font-extrabold leading-tight sm:text-5xl">{s.title}</h1>
       <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{s.intro}</p>
 
-      <div className="relative mx-auto mt-6 max-w-xl overflow-hidden rounded-3xl shadow-lg ring-1 ring-black/5">
-        <canvas ref={canvasRef} width={W} height={H} className="block aspect-[3/4] w-full touch-none select-none" aria-label={s.title} />
-        {phase !== 'playing' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-teal-950/45 p-6 text-center text-white backdrop-blur-[2px]">
-            {phase === 'won' ? (
-              <>
-                <Trophy className="h-10 w-10 text-amber-300" />
-                <p className="mt-2 text-3xl font-extrabold">{s.win}</p>
-                <p className="mt-1 max-w-md text-white/85">{s.winSub}</p>
-                <p className="mt-4 text-5xl font-extrabold tabular-nums">{final.score}</p>
-                <p className="mt-1 text-sm text-white/80">
-                  {s.time} {Math.floor(final.time)}s · {s.ducks} {final.ducks} · {s.washbacks} {final.washbacks}
-                </p>
-              </>
-            ) : (
-              <p className="max-w-md text-lg font-semibold">{s.intro}</p>
-            )}
-            <button
-              type="button" onClick={start}
-              className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-300 via-teal-300 to-cyan-400 px-6 py-3 font-bold text-teal-950 shadow-lg transition active:scale-95"
-            >
-              {phase === 'won' ? <RotateCcw className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-              {phase === 'won' ? s.again : s.start}
-            </button>
+      <div
+        ref={containerRef}
+        className={pseudoFs
+          ? 'fixed inset-0 z-50 flex items-center justify-center bg-teal-950'
+          : fullscreenActive
+            ? 'flex h-full w-full items-center justify-center bg-teal-950'
+            : 'relative mx-auto mt-6 max-w-xl'}
+      >
+        <div
+          className="relative overflow-hidden shadow-lg ring-1 ring-black/5"
+          style={fullscreenActive
+            ? { width: 'min(100vw, 75dvh)', borderRadius: 0 }
+            : { width: '100%', borderRadius: '1.5rem' }}
+        >
+          <canvas ref={canvasRef} width={W} height={H} className="block aspect-[3/4] w-full touch-none select-none" aria-label={s.title} />
+
+          {lowStamina && (
+            <div aria-hidden className="pointer-events-none absolute inset-0 z-10 animate-pulse shadow-[inset_0_0_70px_22px_rgba(220,38,38,0.45)]" />
+          )}
+
+          {/* HUD overlay */}
+          <div className="absolute left-3 top-3 z-20 flex items-center gap-3 rounded-full border border-white/40 bg-teal-950/35 px-3.5 py-2 text-sm font-bold text-white backdrop-blur-md">
+            <span className="tabular-nums">{s.score} {hud.score}</span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-20 overflow-hidden rounded-full bg-white/30 sm:w-24">
+                <span
+                  className={`block h-full rounded-full transition-all ${hud.stamina > 25 ? 'bg-gradient-to-r from-emerald-300 to-cyan-400' : 'animate-pulse bg-red-400'}`}
+                  style={{ width: `${hud.stamina}%` }}
+                />
+              </span>
+              {lowStamina ? <span className="text-red-200">{s.low}</span> : <span className="sr-only">{s.stamina}</span>}
+            </span>
+            <span className="tabular-nums">{hud.time}s</span>
           </div>
-        )}
-      </div>
 
-      <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
-        <span>{s.score} <span className="tabular-nums text-primary">{hud.score}</span></span>
-        <span className="flex items-center gap-2">{s.stamina}
-          <span className="h-2.5 w-28 overflow-hidden rounded-full bg-muted">
-            <span className={`block h-full rounded-full transition-all ${hud.stamina > 30 ? 'bg-gradient-to-r from-emerald-300 to-cyan-400' : 'bg-amber-400'}`} style={{ width: `${hud.stamina}%` }} />
-          </span>
-        </span>
-        <span>{s.time} <span className="tabular-nums">{hud.time}s</span></span>
-        {padName && <span className="flex items-center gap-1 text-teal-700 dark:text-teal-300"><Gamepad2 className="h-4 w-4" /> {s.pad}</span>}
-      </div>
-      <p className="mx-auto mt-2 min-h-6 max-w-xl text-sm font-medium text-teal-700 dark:text-teal-300" role="status">{hud.tip}</p>
+          <button
+            type="button" onClick={toggleFullscreen}
+            aria-label={fullscreenActive ? s.exitFullscreen : s.fullscreen}
+            title={fullscreenActive ? s.exitFullscreen : s.fullscreen}
+            className="absolute right-3 top-3 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-white/50 bg-teal-950/35 text-white shadow-lg backdrop-blur-md transition active:scale-95"
+          >
+            {fullscreenActive ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+          </button>
 
-      <div className="mx-auto mt-3 flex max-w-xl items-end justify-between gap-3">
-        <div className="flex gap-2">
-          <button type="button" aria-label={s.left} {...holdSteer(-1)} className={`${btn} h-16 w-16 bg-gradient-to-br from-emerald-300/70 via-teal-300/70 to-cyan-400/70 text-teal-950`}>
-            <ChevronLeft className="h-8 w-8" />
-          </button>
-          <button type="button" aria-label={s.right} {...holdSteer(1)} className={`${btn} h-16 w-16 bg-gradient-to-br from-emerald-300/70 via-teal-300/70 to-cyan-400/70 text-teal-950`}>
-            <ChevronRight className="h-8 w-8" />
-          </button>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={kick} disabled={!hud.kickReady && phase === 'playing'} className={`${btn} h-16 gap-1 border-2 border-purple-400/70 px-4 font-bold text-purple-600 disabled:opacity-40 dark:text-purple-300`}>
-            <Footprints className="h-5 w-5" /> {s.kick}
-          </button>
-          <button type="button" onClick={duck} className={`${btn} h-16 border-2 border-pink-400/70 px-4 font-bold text-pink-600 dark:text-pink-300`}>
-            {s.duck}
-          </button>
-          <button type="button" {...holdPaddle} className={`${btn} h-16 bg-gradient-to-br from-emerald-300 via-teal-300 to-cyan-400 px-6 text-lg font-extrabold text-teal-950`}>
-            {s.paddle}
-          </button>
+          {hud.tip && phase === 'playing' && (
+            <p role="status" className="absolute left-1/2 top-16 z-20 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-white/40 bg-teal-950/45 px-4 py-2 text-center text-sm font-semibold text-white backdrop-blur-md">
+              {hud.tip}
+            </p>
+          )}
+          {padName && (
+            <p className="absolute bottom-28 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-teal-950/35 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
+              <Gamepad2 className="h-3.5 w-3.5" /> {s.pad}
+            </p>
+          )}
+
+          {/* iPad touch controls ON the game screen — multi-touch:
+              steer with one thumb, hold Paddle with the other */}
+          {phase === 'playing' && (
+            <>
+              <div className="absolute bottom-4 left-4 z-20 flex gap-3">
+                <button type="button" aria-label={s.left} {...holdSteer(-1)} className={`${glass} h-[4.5rem] w-[4.5rem]`}>
+                  <ChevronLeft className="h-10 w-10" />
+                </button>
+                <button type="button" aria-label={s.right} {...holdSteer(1)} className={`${glass} h-[4.5rem] w-[4.5rem]`}>
+                  <ChevronRight className="h-10 w-10" />
+                </button>
+              </div>
+              <div className="absolute bottom-4 right-4 z-20 flex flex-col items-end gap-3">
+                <div className="flex gap-3">
+                  <button
+                    type="button" onClick={kick} disabled={!hud.kickReady}
+                    className="flex h-14 items-center gap-1 rounded-full border-2 border-purple-300/80 bg-purple-500/35 px-4 font-extrabold text-white shadow-lg backdrop-blur-md transition active:scale-95 disabled:opacity-40 touch-none select-none"
+                  >
+                    <Footprints className="h-5 w-5" /> {s.kick}
+                  </button>
+                  <button
+                    type="button" onClick={duck}
+                    className="flex h-14 items-center rounded-full border-2 border-pink-300/80 bg-pink-500/35 px-4 font-extrabold text-white shadow-lg backdrop-blur-md transition active:scale-95 touch-none select-none"
+                  >
+                    {s.duck}
+                  </button>
+                </div>
+                <button
+                  type="button" {...holdPaddle}
+                  className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-white/60 bg-gradient-to-br from-emerald-300/80 via-teal-300/80 to-cyan-400/80 text-lg font-extrabold text-teal-950 shadow-xl backdrop-blur-md transition active:scale-95 touch-none select-none"
+                >
+                  {s.paddle}
+                </button>
+              </div>
+            </>
+          )}
+
+          {phase !== 'playing' && (
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-teal-950/45 p-6 text-center text-white backdrop-blur-[2px]">
+              {phase === 'won' || phase === 'out' ? (
+                <>
+                  {phase === 'won'
+                    ? <Trophy className="h-10 w-10 text-amber-300" />
+                    : <Waves className="h-10 w-10 text-cyan-300" />}
+                  <p className="mt-2 text-3xl font-extrabold">{phase === 'won' ? s.win : s.out}</p>
+                  <p className="mt-1 max-w-md text-white/85">{phase === 'won' ? s.winSub : s.outSub}</p>
+                  <p className="mt-4 text-5xl font-extrabold tabular-nums">{final.score}</p>
+                  <p className="mt-1 text-sm text-white/80">
+                    {s.time} {Math.floor(final.time)}s · {s.ducks} {final.ducks} · {s.washbacks} {final.washbacks}
+                  </p>
+                </>
+              ) : (
+                <p className="max-w-md text-lg font-semibold">{s.intro}</p>
+              )}
+              <button
+                type="button" onClick={start}
+                className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-300 via-teal-300 to-cyan-400 px-6 py-3 font-bold text-teal-950 shadow-lg transition active:scale-95"
+              >
+                {phase === 'ready' ? <Play className="h-5 w-5" /> : <RotateCcw className="h-5 w-5" />}
+                {phase === 'ready' ? s.start : s.again}
+              </button>
+            </div>
+          )}
         </div>
       </div>
       <p className="mx-auto mt-3 max-w-xl text-xs text-muted-foreground">{s.controls}</p>
